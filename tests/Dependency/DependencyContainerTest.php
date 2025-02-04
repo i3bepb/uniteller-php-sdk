@@ -1,0 +1,142 @@
+<?php
+
+namespace Tmconsulting\Uniteller\Tests\Dependency;
+
+use Psr\Container\ContainerInterface;
+use Psr\Log\LoggerInterface;
+use Psr\Log\NullLogger;
+use Tmconsulting\Uniteller\Callback\Callback;
+use Tmconsulting\Uniteller\Cancel\CancelBuilder;
+use Tmconsulting\Uniteller\Cancel\FiscalCancelBuilder;
+use Tmconsulting\Uniteller\Confirm\ConfirmBuilder;
+use Tmconsulting\Uniteller\Confirm\FiscalConfirmBuilder;
+use Tmconsulting\Uniteller\Dependency\Container;
+use Tmconsulting\Uniteller\Dependency\ServiceNotFoundException;
+use Tmconsulting\Uniteller\Payment\PaymentBuilder;
+use Tmconsulting\Uniteller\Payment\PaymentRegistrationBuilder;
+use Tmconsulting\Uniteller\Recurrent\RecurrentBuilder;
+use Tmconsulting\Uniteller\Request\ParserInterface;
+use Tmconsulting\Uniteller\Request\ParserReceiptFromBase64;
+use Tmconsulting\Uniteller\Request\ParserXml;
+use Tmconsulting\Uniteller\Request\RequestManager;
+use Tmconsulting\Uniteller\Results\FiscalResultsBuilder;
+use Tmconsulting\Uniteller\Results\ResultsBuilder;
+use Tmconsulting\Uniteller\Signature\Signature;
+use Tmconsulting\Uniteller\Tests\TestCase;
+
+/**
+ * @coversDefaultClass \Tmconsulting\Uniteller\Dependency\Container
+ */
+class DependencyContainerTest extends TestCase
+{
+    /**
+     * @throws \ReflectionException
+     *
+     * @covers \Tmconsulting\Uniteller\Dependency\Container::__construct
+     */
+    public function testConstructor()
+    {
+        $container = new Container([LoggerInterface::class => new NullLogger()], true);
+
+        // Проверяем, что resolved и debug были установлены корректно
+        $this->assertTrue($container->has(LoggerInterface::class));
+        $this->assertTrue($container->get(LoggerInterface::class) instanceof NullLogger);
+        $this->assertTrue($this->readProperty($container, 'debug'));
+    }
+
+    public static function dataProviderHas(): array
+    {
+        return [
+            [PaymentBuilder::class, true],
+            ['NotExistClass', false],
+            [Callback::class, true],
+            [FiscalCancelBuilder::class, true],
+            [CancelBuilder::class, true],
+            [ConfirmBuilder::class, true],
+            [PaymentRegistrationBuilder::class, true],
+            [LoggerInterface::class, true],
+            [ParserInterface::class, true],
+            [ParserReceiptFromBase64::class, true],
+            [FiscalConfirmBuilder::class, true],
+            [RecurrentBuilder::class, true],
+            [RequestManager::class, true],
+            [ResultsBuilder::class, true],
+            [FiscalResultsBuilder::class, true],
+            [Signature::class, true],
+        ];
+    }
+
+    /**
+     * @param string $class
+     * @param bool $exist
+     *
+     * @dataProvider dataProviderHas
+     *
+     * @covers       \Tmconsulting\Uniteller\Dependency\Container::has
+     */
+    public function testHas(string $class, bool $exist)
+    {
+        $container = new Container();
+        $this->assertSame($exist, $container->has($class));
+    }
+
+    /**
+     * @covers \Tmconsulting\Uniteller\Dependency\Container::get
+     */
+    public function testGet()
+    {
+        $container = new Container();
+        $cancelBuilder = $container->get(FiscalCancelBuilder::class);
+        $this->assertInstanceOf(FiscalCancelBuilder::class, $cancelBuilder);
+
+        $this->expectException(ServiceNotFoundException::class);
+        $container->get('NotExistClass');
+    }
+
+    /**
+     * @covers \Tmconsulting\Uniteller\Dependency\Container::set
+     */
+    public function testSetResolve()
+    {
+        $container = new Container();
+        $parser = new ParserXml(new ParserReceiptFromBase64());
+        $container->set(ParserInterface::class, $parser);
+
+        $this->assertTrue($container->has(ParserInterface::class));
+        $this->assertSame($parser, $container->get(ParserInterface::class));
+
+        $anyObject = (object)[
+            'name'     => 'any',
+            'property' => 'example',
+        ];
+        $container->set('abc', $anyObject);
+        $this->assertSame($anyObject, $container->get('abc'));
+    }
+
+    /**
+     * Проверяем, что метод get корректно создаёт объекты с зависимостями
+     *
+     * @covers \Tmconsulting\Uniteller\Dependency\Container::get
+     */
+    public function testGetWithDependencies()
+    {
+        $container = new Container([
+            \Psr\Http\Client\ClientInterface::class          => \GuzzleHttp\Client::class,
+            \Psr\Http\Message\RequestFactoryInterface::class => \GuzzleHttp\Psr7\HttpFactory::class,
+            \Psr\Http\Message\StreamFactoryInterface::class  => \GuzzleHttp\Psr7\HttpFactory::class,
+        ]);
+        $requestManager = $container->get(RequestManager::class);
+        $this->assertInstanceOf(RequestManager::class, $requestManager);
+        // Проверяем, что зависимости были установлены
+        $this->assertInstanceOf(
+            ParserInterface::class,
+            $this->readProperty($requestManager, 'parser')
+        );
+        // Проверяем, что метод get устанавливает контейнер для объектов, реализующих ContainerAwareInterface
+        $confirmBuilder = $container->get(ConfirmBuilder::class);
+        $this->assertInstanceOf(
+            ContainerInterface::class,
+            $this->readProperty($confirmBuilder, 'container')
+        );
+    }
+}

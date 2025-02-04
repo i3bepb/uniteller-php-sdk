@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Примеры Uniteller PHP SDK</title>
+</head>
+<body>
+    <h1>Примеры Uniteller PHP SDK</h1>
+    <p>Используйте только тестовую точку продажи. Запросы результатов обращаются к Uniteller при открытии страницы.</p>
+    <div>
+        <p>Простая оплата</p>
+        <a href="/payment_get.php" target="_blank">/payment_get.php</a><br />
+        <a href="/payment_post.php" target="_blank">/payment_post.php</a>
+    </div>
+    <div>
+        <p>Оплата с преавторизацией</p>
+        <a href="/preauth_payment_get.php" target="_blank">/preauth_payment_get.php</a><br />
+        <a href="/preauth_payment_post.php" target="_blank">/preauth_payment_post.php</a>
+    </div>
+    <div>
+        <p>Оплата с фискализацией</p>
+        <a href="/fiscal_payment_get.php" target="_blank">/fiscal_payment_get.php</a><br />
+        <a href="/fiscal_payment_post.php" target="_blank">/fiscal_payment_post.php</a>
+    </div>
+    <div>
+        <p>Оплата с преавторизацией и фискализацией</p>
+        <a href="/fiscal_preauth_payment_get.php" target="_blank">/fiscal_preauth_payment_get.php</a> (GET без чека аванса)<br />
+        <a href="/fiscal_preauth_payment_post.php" target="_blank">/fiscal_preauth_payment_post.php</a>
+    </div>
+    <div>
+        <p>Оплата с преавторизацией и фискализацией (с чеком аванса)</p>
+        <a href="/fiscal_preauth_payment_with_receipt_get.php" target="_blank">/fiscal_preauth_payment_with_receipt_get.php</a><br />
+        <a href="/fiscal_preauth_payment_with_receipt_post.php" target="_blank">/fiscal_preauth_payment_with_receipt_post.php</a> (общая POST-регистрация)
+    </div>
+    <div>
+        <p>Первый рекуррентный платёж</p>
+        <a href="/recurrent_start_payment_get.php" target="_blank">/recurrent_start_payment_get.php</a><br />
+        <a href="/recurrent_start_payment_post.php" target="_blank">/recurrent_start_payment_post.php</a>
+    </div>
+    <div>
+        <p>Повторный рекуррентный платёж</p>
+        <a href="/recurrent_payment_continue.php" target="_blank">/recurrent_payment_continue.php</a>
+    </div>
+    <div>
+        <p>Оплата СБП</p>
+        <a href="/sbp_payment_get.php" target="_blank">/sbp_payment_get.php</a><br />
+        <a href="/sbp_payment_post.php" target="_blank">/sbp_payment_post.php</a>
+    </div>
+    <div>
+        <p>Оплата СБП (с фискализацией)</p>
+        <a href="/sbp_fiscal_payment_get.php" target="_blank">/sbp_fiscal_payment_get.php</a><br />
+        <a href="/sbp_fiscal_payment_post.php" target="_blank">/sbp_fiscal_payment_post.php</a>
+    </div>
+    <div>
+        <p>Подтверждение оплаты с преавторизацией</p>
+        <a href="/confirm.php">/confirm.php</a>
+    </div>
+    <div>
+        <p>Подтверждение оплаты с фискализацией</p>
+        <a href="/fiscal_confirm.php">/fiscal_confirm.php</a>
+    </div>
+    <div>
+        <p>Отмена оплаты</p>
+        <a href="/cancel.php">/cancel.php</a>
+    </div>
+    <div>
+        <p>Отмена оплаты с фискализацией</p>
+        <a href="/fiscal_cancel.php">/fiscal_cancel.php</a>
+    </div>
+    <div>
+        <p>Запрос заказов (Получение результатов авторизации)</p>
+        <a href="/results.php">/results.php</a>
+    </div>
+    <div>
+        <p>Запрос заказов с фискализацией (Получение результатов авторизации)</p>
+        <a href="/fiscal_results.php">/fiscal_results.php</a>
+    </div>
+</body>
+</html>

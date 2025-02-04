@@ -8,37 +8,30 @@
 namespace Tmconsulting\Uniteller\Order;
 
 /**
- * Class Status
- *
  * Статус заказа
- *
- * @package Tmconsulting\Client\Order
  */
-final class Status
+class Status
 {
-    /**
-     *  Мерчант не знает об этом заказе или считает, что заказ все еще не оплачен;
-     */
-    const NEWEST         = 'new';
-
     /**
      * Средства успешно заблокированы (выполнена авторизационная транзакция).
      */
-    const AUTHORIZED     = 'authorized';
+    const AUTHORIZED = 'authorized';
 
     /**
-     * Cредства не заблокированы (авторизационная транзакция не выполнена)
-     * по ряду причин.
-     * !! Статус not authorized  может фигурировать только в результатах
-     * !! запроса результата авторизации.
+     * Средства не заблокированы (авторизационная транзакция не выполнена) по ряду причин.
+     * !! Статус not authorized  может фигурировать только в результатах запроса результата авторизации.
      */
     const NOT_AUTHORIZED = 'not authorized';
 
     /**
-     * Оплачен (выполнена финансовая транзакция или
-     * заказ оплачен в электронной платёжной системе).
+     * Ожидается 3DS-верификация пользователя при авторизации.
      */
-    const PAID           = 'paid';
+    const PENDING = 'pending';
+
+    /**
+     * Оплачен (выполнена финансовая транзакция или заказ оплачен в электронной платёжной системе).
+     */
+    const PAID = 'paid';
 
     /**
      * Отменён (выполнена транзакция разблокировки средств или
@@ -47,7 +40,17 @@ final class Status
      * статус не присваивается),
      *
      */
-    const CANCELLED      = 'cancelled';
+    const CANCELLED = 'cancelled';
+
+    /**
+     * Частичная отмена / частичный возврат.
+     */
+    const PARTLY_CANCELLED = 'partly canceled';
+
+    /**
+     * Успешный возврат, который приходит отдельной строкой при PaymentsResults=3.
+     */
+    const REFUND = 'refund';
 
     /**
      * Ожидается оплата выставленного счёта. Статус используется только
@@ -56,28 +59,37 @@ final class Status
      * счёта на оплату и этап фактической оплаты этого счёта
      * Покупателем, которые существенно разнесённы во времени.
      */
-    const WAITING        = 'waiting';
+    const WAITING = 'waiting';
 
     /**
      * Преобразуем в одинаковый формат статуса.
      *
      * @param $value
+     *
      * @return string|null
      */
     public static function resolve($value)
     {
+        if ($value === null) {
+            return null;
+        }
+
         switch (strtolower($value)) {
-            case self::NEWEST:
-                return self::NEWEST;
             case self::AUTHORIZED:
                 return self::AUTHORIZED;
             case self::NOT_AUTHORIZED:
                 return self::NOT_AUTHORIZED;
+            case self::PENDING:
+                return self::PENDING;
             case self::PAID:
                 return self::PAID;
             case 'canceled':
             case self::CANCELLED:
                 return self::CANCELLED;
+            case self::PARTLY_CANCELLED:
+                return self::PARTLY_CANCELLED;
+            case self::REFUND:
+                return self::REFUND;
             case self::WAITING:
                 return self::WAITING;
         }

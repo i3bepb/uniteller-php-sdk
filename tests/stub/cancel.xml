@@ -39,7 +39,7 @@
             <error_code>Value of error_code</error_code>
             <error_comment>Value of error_comment</error_comment>
             <packetdate>10.03.2017 15:42:42</packetdate>
-            <paymenttype>Value of paymenttype</paymenttype>
+            <paymenttype>1</paymenttype>
             <phone>Value of phone</phone>
         </order>
     </orders>

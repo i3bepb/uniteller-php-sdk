@@ -1,0 +1,15 @@
+{
+    "name": "sdk-check/consumer",
+    "repositories": [
+        {
+            "type": "path",
+            "url": "/sdk",
+            "options": {
+                "symlink": false
+            }
+        }
+    ],
+    "require": {
+        "i3bepb/uniteller-php-sdk": "@dev"
+    }
+}

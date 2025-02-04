@@ -1,16 +1,27 @@
 <?php
-/**
- * Created by Roquie.
- * E-mail: roquie0@gmail.com
- * GitHub: Roquie
- */
 
-require __DIR__ . '/credentials.php';
+use Tmconsulting\Uniteller\Exception\UnitellerRuntimeException;
+use Tmconsulting\Uniteller\Uniteller;
 
-/** @var \Tmconsulting\Uniteller\Client $uniteller */
+require_once __DIR__ . '/credentials.php';
 
-if (! $uniteller->getSignature()->verify('signature_from_post_params', ['all_parameters_from_post'])) {
-    return 'invalid_signature';
+ini_set('display_errors', '0');
+
+try {
+    // Уведомления обрабатываем без вывода отладочных данных в HTTP-ответ.
+    $orderCallback = (new Uniteller())->callback()
+        ->setPassword($password)
+        ->process();
+} catch (UnitellerRuntimeException $e) {
+    $status = $e->getCode();
+    http_response_code(in_array($status, [400, 403, 405], true) ? $status : 500);
+    exit;
 }
 
-// ok!
+if ($orderCallback->hasReceipts()) {
+    foreach ($orderCallback->getReceipts() as $receipt) {
+        // Обработка фискализированного чека.
+    }
+}
+
+echo 'Ok!';

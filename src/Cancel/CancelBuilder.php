@@ -1,164 +1,250 @@
 <?php
-/**
- * Created by Roquie.
- * E-mail: roquie0@gmail.com
- * GitHub: Roquie
- */
 
 namespace Tmconsulting\Uniteller\Cancel;
 
-use Tmconsulting\Uniteller\ArraybleInterface;
+use Tmconsulting\Uniteller\Builder\BaseBuilder;
+use Tmconsulting\Uniteller\Builder\BuilderInterface;
+use Tmconsulting\Uniteller\Dependency\ContainerAwareInterface;
+use Tmconsulting\Uniteller\Dependency\ContainerAwareTrait;
+use Tmconsulting\Uniteller\Exception\InvalidResponseException;
+use Tmconsulting\Uniteller\Exception\Parameter\NotValidParameterException;
+use Tmconsulting\Uniteller\Exception\Parameter\RequiredParameterException;
+use Tmconsulting\Uniteller\Parameter\AmountParameter;
+use Tmconsulting\Uniteller\Parameter\Enum\CanonicalParameterName;
+use Tmconsulting\Uniteller\Parameter\Enum\Currency;
+use Tmconsulting\Uniteller\Parameter\Enum\Language;
+use Tmconsulting\Uniteller\Parameter\Enum\RVRReason;
+use Tmconsulting\Uniteller\Parameter\Enum\UnitellerParameterName;
+use Tmconsulting\Uniteller\Parameter\EnumParameter;
+use Tmconsulting\Uniteller\Parameter\ScalarParameter;
+use Tmconsulting\Uniteller\Parameter\SFieldsParameter;
+use Tmconsulting\Uniteller\Parameter\StringParameter;
+use Tmconsulting\Uniteller\Request\ApiEndpoints;
+use Tmconsulting\Uniteller\Request\Format;
+use Tmconsulting\Uniteller\Request\ParserInterface;
+use Tmconsulting\Uniteller\Request\RequestManager;
+use Tmconsulting\Uniteller\Response\OrderResponseParserFactory;
+use Tmconsulting\Uniteller\Support\ExceptionContext;
 
 /**
- * Class CancelBuilder
+ * Отмена или возврат платежа без фискализации.
  *
- * @package Tmconsulting\Client\CancelRequest
+ * @method $this setShopId(string|int $shopId) Идентификатор точки продажи, до 64 символов.
+ * @method string|int|null getShopId()
+ * @method bool hasShopId()
+ *
+ * @method $this setOrderId(string|int|null $orderId) Номер заказа в системе мерчанта, до 127 символов.
+ * @method string|int|null getOrderId()
+ * @method bool hasOrderId()
+ *
+ * @method $this setBillNumber(string|int|null $billNumber) RRN исходного платежа. Строка сохраняет ведущие нули.
+ * @method string|int|null getBillNumber()
+ * @method bool hasBillNumber()
+ *
+ * @method $this setLogin(string|int|null $login) Логин для отмены по Billnumber.
+ * @method string|int|null getLogin()
+ * @method bool hasLogin()
+ *
+ * @method $this setPassword(string $password) Пароль из раздела «Параметры Авторизации».
+ * @method string|null getPassword()
+ * @method bool hasPassword()
+ *
+ * @method $this setSubtotal(string|int|null $subtotal) Сумма возврата от 0.01. При отсутствии выполняется полная отмена.
+ * @method string|int|null getSubtotal()
+ * @method bool hasSubtotal()
+ *
+ * @method $this setCurrency(string|null $currency) Код валюты исходного платежа.
+ * @method string|null getCurrency()
+ * @method bool hasCurrency()
+ *
+ * @method $this setRVRReason(int|null $reason) Причина отмены из RVRReason.
+ * @method int|null getRVRReason()
+ * @method bool hasRVRReason()
+ *
+ * @method $this setLanguage(string|null $language) Язык ответа.
+ * @method string|null getLanguage()
+ * @method bool hasLanguage()
+ *
+ * @method $this setSFields(string[]|null $fields) Поля, возвращаемые в ответе.
+ * @method string|null getSFields()
+ * @method bool hasSFields()
  */
-final class CancelBuilder implements ArraybleInterface
+class CancelBuilder extends BaseBuilder implements BuilderInterface, ContainerAwareInterface
 {
+    use ContainerAwareTrait;
+
     /**
-     * Номер платежа в системе Client
+     * Регистрирует отправляемые параметры в порядке расчёта подписи для OrderID.
      *
-     * @var int
+     * @return void
      */
-    private $billNumber;
+    protected function registerParameters(): void
+    {
+        $this->parameters->add(
+            new ScalarParameter(CanonicalParameterName::ORDER_ID, UnitellerParameterName::ORDER_ID, 127)
+        );
+        $this->parameters->add(
+            new ScalarParameter(CanonicalParameterName::SHOP_ID, UnitellerParameterName::SHOP_ID, 64)
+        );
+        $this->parameters->add(
+            new AmountParameter(CanonicalParameterName::SUBTOTAL, UnitellerParameterName::SUBTOTAL_P)
+        );
+        $this->parameters->add(
+            new EnumParameter(CanonicalParameterName::CURRENCY, UnitellerParameterName::CURRENCY, Currency::toArray())
+        );
+        $this->parameters->add(
+            new EnumParameter(
+                CanonicalParameterName::RVR_REASON,
+                UnitellerParameterName::RVR_REASON,
+                RVRReason::toArray()
+            )
+        );
+        $this->parameters->add(
+            new EnumParameter(CanonicalParameterName::LANGUAGE, UnitellerParameterName::LANGUAGE, Language::toArray())
+        );
+        $this->parameters->add(
+            new SFieldsParameter(CanonicalParameterName::S_FIELDS, UnitellerParameterName::S_FIELDS)
+        );
+        $this->parameters->add(
+            new ScalarParameter(CanonicalParameterName::BILLNUMBER, UnitellerParameterName::BILLNUMBER)
+        );
+        $this->parameters->add(
+            new ScalarParameter(CanonicalParameterName::LOGIN, UnitellerParameterName::LOGIN, null, null, false)
+        );
+        $this->parameters->add(
+            new StringParameter(CanonicalParameterName::PASSWORD, UnitellerParameterName::PASSWORD, null, false)
+        );
+    }
 
     /**
-     * Сумма возврата средств. Должна быть в диапазоне от 0.01 руб.
-     * до суммы платежа включительно. В качестве десятичного
-     * разделителя используется точка.
-     * (Если Subtotal_P не передаётся в запросе,
-     * то отмена платежа происходит на полную сумму)
+     * Проверяет параметры выбранного способа идентификации платежа.
      *
-     * @var float
-     */
-    private $subtotalP;
-
-    /**
-     * Код валюты отмены или возврата средств.
-     * Может быть использован только код валюты авторизации.
+     * @return void
      *
-     * @var string
+     * @throws RequiredParameterException
+     * @throws NotValidParameterException Если переданы оба идентификатора.
      */
-    private $currency;
+    protected function validateRequired(): void
+    {
+        if (!$this->hasOrderId() && !$this->hasBillNumber()) {
+            throw new RequiredParameterException(
+                UnitellerParameterName::ORDER_ID . ' or ' . UnitellerParameterName::BILLNUMBER
+            );
+        }
+        if ($this->hasOrderId() && $this->hasBillNumber()) {
+            throw new NotValidParameterException('Specify either OrderID or Billnumber.');
+        }
+        if (!$this->hasShopId()) {
+            throw new RequiredParameterException(UnitellerParameterName::SHOP_ID);
+        }
+        if (!$this->hasPassword()) {
+            throw new RequiredParameterException(UnitellerParameterName::PASSWORD);
+        }
+        if ($this->hasBillNumber() && !$this->hasLogin()) {
+            throw new RequiredParameterException(UnitellerParameterName::LOGIN);
+        }
+    }
 
     /**
-     * Причина отмена операции.
-     * По умолчанию RVRReason::SHOP.
+     * Возвращает SHA-256-подпись для отмены по OrderID или null для отмены по Billnumber.
      *
-     * @var int
+     * @return string|null
      */
-    private $rvrReason;
-    // private $language;
-
-    /**
-     * @var array
-     */
-    private $selectFields = [];
-
-    /**
-     * @param int $billNumber
-     * @return $this
-     */
-    public function setBillNumber($billNumber)
+    public function getSignature(): ?string
     {
-        $this->billNumber = $billNumber;
+        $parameters = parent::toArray();
 
-        return $this;
+        return $this->hasOrderId() ? $this->signOrder($parameters) : null;
     }
 
     /**
-     * @param string $currency
-     * @return $this
+     * @param array $parameters Отправляемые параметры в порядке из спецификации Uniteller.
+     *
+     * @return string
      */
-    public function setCurrency($currency)
+    private function signOrder(array $parameters): string
     {
-        $this->currency = $currency;
+        $parameters[UnitellerParameterName::PASSWORD] = $this->getPassword();
 
-        return $this;
+        return $this->signatureCreator->setParameters($parameters)->createSha256();
     }
 
     /**
-     * @param int $rvrReason
-     * @return $this
+     * Формирует параметры запроса с подписью для OrderID или учётными данными для Billnumber.
+     *
+     * @return array
      */
-    public function setRvrReason($rvrReason)
+    public function toArray(): array
     {
-        $this->rvrReason = $rvrReason;
+        $parameters = parent::toArray();
+        if ($this->hasOrderId()) {
+            $parameters[UnitellerParameterName::SIGNATURE] = $this->signOrder($parameters);
+        } else {
+            $parameters[UnitellerParameterName::LOGIN] = $this->getLogin();
+            $parameters[UnitellerParameterName::PASSWORD] = $this->getPassword();
+        }
 
-        return $this;
-    }
-
-    /**
-     * @param float $subtotalP
-     * @return $this
-     */
-    public function setSubtotalP($subtotalP)
-    {
-        $this->subtotalP = $subtotalP;
-
-        return $this;
-    }
-
-    /**
-     * @param array $selectFields
-     * @return $this
-     */
-    public function setSelectFields(array $selectFields)
-    {
-        $this->selectFields = $selectFields;
-
-        return $this;
-    }
-
-    /**
-     * @return int
-     */
-    public function getBillNumber()
-    {
-        return $this->billNumber;
+        return $parameters;
     }
 
     /**
      * @return string
      */
-    public function getCurrency()
+    public function getEndpoint(): string
     {
-        return $this->currency;
+        return ApiEndpoints::CANCEL;
     }
 
     /**
-     * @return int
+     * @return string Формат ответа. Uniteller возвращает CSV, если Format отсутствует.
      */
-    public function getRvrReason()
+    public function getResponseFormat(): string
     {
-        return $this->rvrReason;
+        return Format::CSV;
     }
 
     /**
-     * @return float
+     * Отправляет отмену или возврат и разбирает CSV. Для СБП операция может ещё выполняться.
+     *
+     * @return \Tmconsulting\Uniteller\Order\Order[] Заказы из ответа Uniteller.
+     *
+     * @throws \Throwable При ошибке подготовки запроса, отправки или разбора ответа.
      */
-    public function getSubtotalP()
+    public function process(): array
     {
-        return $this->subtotalP;
-    }
+        try {
+            $format = $this->getResponseFormat();
+            $this->container->set(ParserInterface::class, Format::getParserByFormat($format));
+            $requestManager = $this->container->get(RequestManager::class);
+            $response = $requestManager->executeRequest($this);
+            $parser = $this->container->get(OrderResponseParserFactory::class)->create($format);
 
-    /**
-     * @return array
-     */
-    public function getSelectFields()
-    {
-        return $this->selectFields;
-    }
+            $orders = $parser->parse($response);
+            if (!$orders) {
+                throw new InvalidResponseException('Empty cancellation response.');
+            }
+            if ($this->hasOrderId()) {
+                foreach ($orders as $order) {
+                    // При выборочном S_FIELDS номер заказа может отсутствовать.
+                    $number = $order->getOrderNumber();
+                    if ($number !== null && $number !== (string)$this->getOrderId()) {
+                        throw new InvalidResponseException('Cancellation response does not match the requested order.');
+                    }
+                }
+            }
 
-    public function toArray()
-    {
-        return [
-            'Billnumber' => $this->getBillNumber(),
-            'Subtotal_P' => $this->getSubtotalP(),
-            'Currency'   => $this->getCurrency(),
-            'RVRReason'  => $this->getRvrReason(),
-            'S_FIELDS'   => $this->getSelectFields()
-        ];
+            return $orders;
+        } catch (\Throwable $e) {
+            $this->logger->error(
+                'uniteller.cancel.failed',
+                [
+                    'uniteller' => [
+                        'error' => ExceptionContext::fromThrowable($e),
+                        'message' => ExceptionContext::logMessage($e, 'Uniteller operation failed'),
+                    ]
+                ]
+            );
+            throw $e;
+        }
     }
 }

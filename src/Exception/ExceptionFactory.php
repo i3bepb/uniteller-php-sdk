@@ -25,6 +25,11 @@ class ExceptionFactory
      */
     protected static $messageToErrorCode = [
         Error::AUTH_CONFIRM_IS_NOT_ALLOWED => 'Authorization(\s)+confirm(\s)+is(\s)+not(\s)+allowed',
+        Error::AUTH_CONFIRM_IS_TOO_LATE    => 'Authorization(\s)+confirm(\s)+is(\s)+too(\s)+late',
+        Error::BILL_NOT_FOUND              => 'Bill(\s)+not(\s)+found',
+        Error::ORDER_ALREADY_CANCELLED     => 'The\s+order\s+has\s+already\s+been\s+cancelled',
+        Error::UNCANCELABLE                => 'Authorization\s+reversal\s+is\s+not\s+allowed',
+        Error::PARTIAL_RETURN_NOT_SUPPORTED => 'Partial\s+return\s+is\s+not\s+supported',
         Error::AUTHENTICATION              => 'Authentication(\s)+error',
         Error::BAD_FIELD_FORMAT            => 'Field(.*)has(\s)+bad(\s)+format',
         Error::MANDATORY_PARAMETER         => 'Mandatory(\s)+parameter(\s)+\\\'(.*)\\\'(.*)',
@@ -88,6 +93,8 @@ class ExceptionFactory
                 );
         }
 
-        return new ErrorException($message, $request, $response);
+        $exception = new ErrorException($message, $request, $response);
+        $exception->setErrorCode($code);
+        return $exception;
     }
 }

@@ -28,7 +28,7 @@ class BillNotFoundException extends ErrorException
         $message,
         RequestInterface $request,
         ResponseInterface $response,
-        \Exception $previous = null
+        ?\Exception $previous = null
     ) {
         parent::__construct($message, $request, $response, $previous);
 

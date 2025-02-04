@@ -1,17 +1,35 @@
 <?php
-/**
- * Created by Roquie.
- * E-mail: roquie0@gmail.com
- * GitHub: Roquie
- */
 
-require __DIR__ . '/credentials.php';
+use Tmconsulting\Uniteller\Parameter\Enum\SFields;
 
-/** @var \Tmconsulting\Uniteller\Client $uniteller */
+$uniteller = require __DIR__ . '/bootstrap.php';
 
-$results = $uniteller->results([
-    'ShopOrderNumber' => 'number'
-]);
+global $shopId, $login, $password, $resultsOrderId;
+
+$uniteller->withHttpTransport(
+    new \GuzzleHttp\Client(),
+    new \GuzzleHttp\Psr7\HttpFactory(),
+    new \GuzzleHttp\Psr7\HttpFactory()
+);
+$builder = $uniteller->results();
 
 
-var_dump($results);
+$builder
+    ->setShopId($shopId)
+    ->setLogin($login)
+    ->setPassword($password)
+    ->setSFields([
+        SFields::ORDER_NUMBER,
+        SFields::BILL_NUMBER,
+        SFields::QRC_ID,
+        SFields::SBER_ORDER_ID,
+        SFields::SUM,
+    ]);
+
+if (is_string($resultsOrderId) && $resultsOrderId !== '') {
+    $builder->setOrderId($resultsOrderId);
+}
+
+$results = $builder->process();
+
+echo 'Получено записей — ', count($results);

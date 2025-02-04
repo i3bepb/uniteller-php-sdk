@@ -21,7 +21,23 @@
 
     <filter>
         <whitelist processUncoveredFilesFromWhitelist="true">
-            <directory suffix=".php">./src/</directory>
+            <directory suffix=".php">src</directory>
+            <exclude>
+                <file>src/Builder/Enum/Type.php</file>
+                <file>src/Error/Error.php</file>
+                <file>src/Receipt/Enum/AgentAttribute.php</file>
+                <file>src/Receipt/Enum/CorrectionType.php</file>
+                <file>src/Receipt/Enum/DocCode.php</file>
+                <file>src/Receipt/Enum/DocumentType.php</file>
+                <file>src/Receipt/Enum/Kind.php</file>
+                <file>src/Receipt/Enum/Lineattr.php</file>
+                <file>src/Receipt/Enum/Payattr.php</file>
+                <file>src/Receipt/Enum/Taxmode.php</file>
+                <file>src/Receipt/Enum/TypePaymentMethod.php</file>
+                <file>src/Receipt/Enum/Unit.php</file>
+                <file>src/Receipt/Enum/Vat.php</file>
+                <file>src/Request/ApiEndpoints.php</file>
+            </exclude>
         </whitelist>
     </filter>
 </phpunit>
