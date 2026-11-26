@@ -7,6 +7,7 @@ use Psr\Http\Message\RequestFactoryInterface;
 use Psr\Http\Message\StreamFactoryInterface;
 use Psr\Log\LoggerInterface;
 use Tmconsulting\Uniteller\Callback\Callback;
+use Tmconsulting\Uniteller\Cancel\CancelBuilder;
 use Tmconsulting\Uniteller\Cancel\FiscalCancelBuilder;
 use Tmconsulting\Uniteller\Confirm\ConfirmBuilder;
 use Tmconsulting\Uniteller\Confirm\FiscalConfirmBuilder;
@@ -405,6 +406,19 @@ class Uniteller
             ->setPaymentType(PaymentType::SBP_B2B);
 
         return $builder;
+    }
+
+    /**
+     * Отмена или возврат платежа без фискализации.
+     *
+     * @return \Tmconsulting\Uniteller\Cancel\CancelBuilder
+     *
+     * @throws \Psr\Container\NotFoundExceptionInterface
+     * @throws \ReflectionException
+     */
+    public function cancel(): CancelBuilder
+    {
+        return $this->container->get(CancelBuilder::class);
     }
 
     /**

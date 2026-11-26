@@ -34,7 +34,7 @@ class RequestManagerTest extends TestCase
     }
 
     /** @dataProvider formats */
-    public function testExecuteRequestAndLogging(string $format, string $accept, string $password)
+    public function testExecuteRequestAndLogging(string $format, string $password)
     {
         $endpoint = 'https://uniteller.test/api';
         $data = ['OrderID' => '1', 'Password' => $password, 'Comment' => 'order & payment'];
@@ -54,7 +54,7 @@ class RequestManagerTest extends TestCase
         $requestId = null;
         $stages = [];
         $logger->expects($this->exactly(2))->method('info')->willReturnCallback(
-            function ($message, array $context) use (&$requestId, &$stages, $endpoint) {
+            function ($message, array $context) use (&$requestId, &$stages, $endpoint, $format) {
                 $this->assertSame(['uniteller'], array_keys($context));
                 $context = $context['uniteller'];
                 if ($requestId === null) {
@@ -74,7 +74,9 @@ class RequestManagerTest extends TestCase
                     $this->assertSame($requestId, $context['request_id']);
                     $this->assertSame(200, $context['statusCode']);
                     $this->assertSame(['Content-Type' => 'text/plain'], $context['headers']);
+                    $this->assertSame($format, $context['expected_format']);
                     $this->assertSame('[unparsed body: 4 bytes]', $context['body']);
+                    $this->assertSame('invalid_' . $format, $context['body_parse_error']);
                 }
             }
         );
@@ -85,13 +87,13 @@ class RequestManagerTest extends TestCase
         ], 'body');
         $sentRequest = null;
         $this->client->expects($this->once())->method('sendRequest')->willReturnCallback(
-            function ($request) use ($accept, $response, $endpoint, $query, $extraHeaders, &$sentRequest, &$stages) {
+            function ($request) use ($response, $endpoint, $query, $extraHeaders, &$sentRequest, &$stages) {
                 $stages[] = 'send';
                 $sentRequest = $request;
                 $this->assertSame('POST', $request->getMethod());
                 $this->assertSame($endpoint, (string)$request->getUri());
                 $this->assertSame('', $request->getUri()->getQuery());
-                $this->assertSame($accept, $request->getHeaderLine('Accept'));
+                $this->assertFalse($request->hasHeader('Accept'));
                 $this->assertSame('application/x-www-form-urlencoded', $request->getHeaderLine('Content-Type'));
                 foreach ($extraHeaders as $name => $value) {
                     $this->assertSame($value, $request->getHeaderLine($name));
@@ -119,12 +121,12 @@ class RequestManagerTest extends TestCase
     public function formats(): array
     {
         return [
-            ['csv', 'text/csv', 'secret'],
-            ['xml', 'application/xml', 'secret'],
-            ['json', 'application/json', 'secret'],
-            ['csv', 'text/csv', '0'],
-            ['xml', 'application/xml', '0'],
-            ['json', 'application/json', '0'],
+            ['csv', 'secret'],
+            ['xml', 'secret'],
+            ['json', 'secret'],
+            ['csv', '0'],
+            ['xml', '0'],
+            ['json', '0'],
         ];
     }
 

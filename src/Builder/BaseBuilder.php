@@ -94,14 +94,6 @@ abstract class BaseBuilder implements BuilderInterface, LoggingAwareInterface, D
     }
 
     /**
-     * @return string|null Формат ответа.
-     */
-    public function getResponseFormat(): ?string
-    {
-        return null;
-    }
-
-    /**
      * Проверка присутствия обязательных полей.
      *
      * @return void

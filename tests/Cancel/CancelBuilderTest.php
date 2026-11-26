@@ -2,343 +2,146 @@
 
 namespace Tmconsulting\Uniteller\Tests\Cancel;
 
-use Tmconsulting\Uniteller\Cancel\FiscalCancelBuilder;
-use Tmconsulting\Uniteller\Dependency\Container;
+use GuzzleHttp\Psr7\HttpFactory;
+use GuzzleHttp\Psr7\Response;
+use Psr\Http\Client\ClientInterface;
+use Tmconsulting\Uniteller\Cancel\CancelBuilder;
+use Tmconsulting\Uniteller\Exception\AuthenticationException;
 use Tmconsulting\Uniteller\Exception\Parameter\NotValidParameterException;
+use Tmconsulting\Uniteller\Order\Status;
 use Tmconsulting\Uniteller\Parameter\Enum\Currency;
-use Tmconsulting\Uniteller\Parameter\Enum\SFields;
 use Tmconsulting\Uniteller\Parameter\Enum\Language;
 use Tmconsulting\Uniteller\Parameter\Enum\RVRReason;
-use Tmconsulting\Uniteller\Parameter\Enum\UnitellerParameterName;
+use Tmconsulting\Uniteller\Parameter\Enum\SFields;
 use Tmconsulting\Uniteller\Request\ApiEndpoints;
-use Tmconsulting\Uniteller\Request\RequestManager;
-use Tmconsulting\Uniteller\Signature\Signature;
-use Tmconsulting\Uniteller\Tests\TestCase;
+use Tmconsulting\Uniteller\Request\Format;
+use Tmconsulting\Uniteller\Tests\ResponseTestCase;
+use Tmconsulting\Uniteller\Uniteller;
 
-/**
- * @coversDefaultClass \Tmconsulting\Uniteller\Cancel\FiscalCancelBuilder
- */
-class CancelBuilderTest extends TestCase
+class CancelBuilderTest extends ResponseTestCase
 {
-    private $builder;
-
-    protected function setUp(): void
+    public function testFullCancellationByOrderIdOmitsOptionalParameters(): void
     {
-        $this->builder = new FiscalCancelBuilder(new Signature());
+        $builder = (new Uniteller())->cancel()
+            ->setOrderId('order9')->setShopId('2134423')->setPassword('password')->setLogin('login');
+
+        $this->assertInstanceOf(CancelBuilder::class, $builder);
+        $this->assertSame(Format::CSV, $builder->getResponseFormat());
+        $signature = $this->signature(['order9', '2134423', 'password']);
+        $this->assertSame($signature, $builder->getSignature());
+        $this->assertSame([
+            'OrderID' => 'order9',
+            'Shop_ID' => '2134423',
+            'Signature' => $signature,
+        ], $builder->toArray());
     }
 
-    public static function dataProviderGetBillNumber(): array
+    public function testPartialCancellationByOrderIdSendsSignedXmlRequest(): void
     {
-        return [
-            ['504915179825', 504915179825],
-            [1798257, 1798257],
-            ['', 0],
-            ['abc', 0],
-            [null, null],
-        ];
+        $body = '<unitellerresult firstcode="" secondcode="" count="1">'
+            . '<orders><order><ordernumber>order9</ordernumber><billnumber>000123456789</billnumber>'
+            . '<status>partly canceled</status></order></orders>'
+            . '</unitellerresult>';
+        $client = $this->createMock(ClientInterface::class);
+        $client->expects($this->once())->method('sendRequest')->willReturnCallback(function ($request) use ($body) {
+            $this->assertSame('POST', $request->getMethod());
+            $this->assertSame(ApiEndpoints::CANCEL, (string)$request->getUri());
+            $this->assertSame('application/xml', $request->getHeaderLine('Accept'));
+            parse_str((string)$request->getBody(), $parameters);
+            $this->assertSame([
+                'OrderID' => 'order9',
+                'Shop_ID' => '2134423',
+                'Subtotal_P' => '20.05',
+                'Format' => '3',
+                'Currency' => 'RUB',
+                'RVRReason' => '2',
+                'Language' => 'en',
+                'S_FIELDS' => 'BillNumber;OrderNumber;Status',
+                'Signature' => $this->signature([
+                    'order9', '2134423', '20.05', '3', 'RUB', '2', 'en', 'BillNumber;OrderNumber;Status', 'password',
+                ]),
+            ], $parameters);
+
+            return new Response(200, [], $body);
+        });
+        $httpFactory = new HttpFactory();
+        $builder = (new Uniteller())->withHttpTransport($client, $httpFactory, $httpFactory)->cancel()
+            ->setOrderId('order9')->setShopId('2134423')->setPassword('password')->setSubtotal('20.05')
+            ->setFormat(Format::XML)->setCurrency(Currency::RUB)->setRVRReason(RVRReason::CARDHOLDER)
+            ->setLanguage(Language::EN)->setSFields([SFields::STATUS, SFields::BILL_NUMBER, SFields::ORDER_NUMBER]);
+
+        $orders = $builder->process();
+        $this->assertCount(1, $orders);
+        $this->assertSame('order9', $orders[0]->getOrderNumber());
+        $this->assertSame('000123456789', $orders[0]->getBillNumber());
+        $this->assertSame(Status::PARTLY_CANCELLED, $orders[0]->getStatus());
     }
 
-    /**
-     * @param $set
-     * @param $get
-     *
-     * @dataProvider dataProviderGetBillNumber
-     *
-     * @covers       \Tmconsulting\Uniteller\Cancel\FiscalCancelBuilder::setBillNumber
-     * @covers       \Tmconsulting\Uniteller\Cancel\FiscalCancelBuilder::getBillNumber
-     */
-    public function testSetAndGetBillNumber($set, $get)
+    public function testCancellationByBillnumberUsesCredentialsAndParsesCsv(): void
     {
-        if ($set !== null) {
-            $this->builder->setBillNumber($set);
-        }
-        $this->assertEquals($get, $this->builder->getBillNumber());
-    }
-
-    public static function dataProviderGetOrderId(): array
-    {
-        return [
-            ['504', '504'],
-            [1798257, '1798257'],
-            ['', ''],
-            ['abc', 'abc'],
-            [null, null],
-        ];
-    }
-
-    /**
-     * @param $set
-     * @param $get
-     *
-     * @dataProvider dataProviderGetOrderId
-     *
-     * @covers       \Tmconsulting\Uniteller\Cancel\FiscalCancelBuilder::setOrderId
-     * @covers       \Tmconsulting\Uniteller\Cancel\FiscalCancelBuilder::getOrderId
-     */
-    public function testSetAndGetOrderId($set, $get)
-    {
-        if ($set !== null) {
-            $this->builder->setOrderId($set);
-        }
-        $this->assertEquals($get, $this->builder->getOrderId());
-    }
-
-    public static function dataProviderGetCurrency(): array
-    {
-        return [
-            [null, null, false],
-            ['dollar', null, true],
-            [Currency::RUB, Currency::RUB, false],
-            [Currency::USD, Currency::USD, false],
-            [Currency::AZN, Currency::AZN, false],
-            [Currency::EUR, Currency::EUR, false],
-            [Currency::KGS, Currency::KGS, false],
-            [Currency::KZT, Currency::KZT, false],
-            [Currency::UAH, Currency::UAH, false],
-        ];
-    }
-
-    /**
-     * @param $set
-     * @param $get
-     * @param bool $exception Должно ли сработать исключение.
-     *
-     * @dataProvider dataProviderGetCurrency
-     *
-     * @covers       \Tmconsulting\Uniteller\Cancel\FiscalCancelBuilder::setCurrency
-     * @covers       \Tmconsulting\Uniteller\Cancel\FiscalCancelBuilder::getCurrency
-     */
-    public function testSetAndGetCurrency($set, $get, bool $exception)
-    {
-        if ($exception) {
-            $this->expectException(NotValidParameterException::class);
-        }
-        if ($set !== null) {
-            $this->builder->setCurrency($set);
-        }
-        $this->assertEquals($get, $this->builder->getCurrency());
-    }
-
-    public static function dataProviderGetRvrReason(): array
-    {
-        return [
-            [10, null, true],
-            [RVRReason::SHOP, RVRReason::SHOP, false],
-            [RVRReason::FRAUD, RVRReason::FRAUD, false],
-            [RVRReason::CARDHOLDER, RVRReason::CARDHOLDER, false],
-        ];
-    }
-
-    /**
-     * @param $set
-     * @param $get
-     * @param bool $exception Должно ли сработать исключение.
-     *
-     * @dataProvider dataProviderGetRvrReason
-     *
-     * @covers       \Tmconsulting\Uniteller\Cancel\FiscalCancelBuilder::setRvrReason
-     * @covers       \Tmconsulting\Uniteller\Cancel\FiscalCancelBuilder::getRvrReason
-     */
-    public function testSetAndGetRvrReason($set, $get, bool $exception)
-    {
-        if ($exception) {
-            $this->expectException(NotValidParameterException::class);
-        }
-        if ($set !== null) {
-            $this->builder->setRvrReason($set);
-        }
-        $this->assertEquals($get, $this->builder->getRvrReason());
-    }
-
-    public static function dataProviderGetLanguage(): array
-    {
-        return [
-            [10, null, true],
-            [Language::EN, Language::EN, false],
-            [Language::RU, Language::RU, false],
-        ];
-    }
-
-    /**
-     * @param $set
-     * @param $get
-     * @param bool $exception Должно ли сработать исключение.
-     *
-     * @dataProvider dataProviderGetLanguage
-     *
-     * @covers       \Tmconsulting\Uniteller\Cancel\FiscalCancelBuilder::setLanguage
-     * @covers       \Tmconsulting\Uniteller\Cancel\FiscalCancelBuilder::getLanguage
-     */
-    public function testSetAndGetLanguage($set, $get, bool $exception)
-    {
-        if ($exception) {
-            $this->expectException(NotValidParameterException::class);
-        }
-        if ($set !== null) {
-            $this->builder->setLanguage($set);
-        }
-        $this->assertEquals($get, $this->builder->getLanguage());
-    }
-
-    public static function dataProviderGetFields(): array
-    {
-        return [
-            [null, null],
-            [['abc', 'field2'], 'abc;field2'],
-        ];
-    }
-
-    /**
-     * @param $set
-     * @param $get
-     *
-     * @dataProvider dataProviderGetFields
-     *
-     * @covers       \Tmconsulting\Uniteller\Cancel\FiscalCancelBuilder::setFields
-     * @covers       \Tmconsulting\Uniteller\Cancel\FiscalCancelBuilder::getFields
-     */
-    public function testSetAndGetFields($set, $get)
-    {
-        if ($set !== null) {
-            $this->builder->setFields($set);
-        }
-        $this->assertEquals($get, $this->builder->getFields());
-    }
-
-    /**
-     * @covers \Tmconsulting\Uniteller\Cancel\FiscalCancelBuilder::toArray
-     */
-    public function testBuildObject()
-    {
-        $this->builder->setShopId('00999')
-            ->setLogin('login')
-            ->setPassword('password')
-            ->setBillNumber(1)
-            ->setCurrency('RUB')
-            ->setRvrReason(RVRReason::SHOP)
-            ->setFields([])
-            ->setSubtotalP(10);
-
-        $expected = [
-            'Shop_ID'    => '00999',
-            'Login'      => 'login',
-            'Password'   => 'password',
-            'Billnumber' => 1,
-            'Subtotal_P' => (float)10,
-            'Currency'   => 'RUB',
-            'RVRReason'  => RVRReason::SHOP,
-            'Format'     => 1,
-            'S_FIELDS'   => ''
-        ];
-
-        $this->assertEquals($expected, $this->builder->toArray());
-    }
-
-    /**
-     * @covers \Tmconsulting\Uniteller\Cancel\FiscalCancelBuilder::toArray
-     */
-    public function testNotSetNotExistToArray()
-    {
-        $this->builder->setShopId('009999')
-            ->setOrderId('sdf1233')
-            ->setPassword('password');
-        $arr = $this->builder->toArray();
-        $this->assertArrayNotHasKey(UnitellerParameterName::BILLNUMBER, $arr);
-        $this->assertArrayHasKey(UnitellerParameterName::SHOP_ID, $arr);
-        $this->assertArrayHasKey(UnitellerParameterName::ORDER_ID, $arr);
-        $this->assertArrayNotHasKey(UnitellerParameterName::LOGIN, $arr);
-        $this->assertArrayNotHasKey(UnitellerParameterName::PASSWORD, $arr);
-        $this->assertArrayNotHasKey(UnitellerParameterName::SUBTOTAL_P, $arr);
-        $this->assertArrayNotHasKey(UnitellerParameterName::CURRENCY, $arr);
-        $this->assertArrayNotHasKey(UnitellerParameterName::LANGUAGE, $arr);
-        $this->assertArrayHasKey(UnitellerParameterName::FORMAT, $arr);
-        /**
-         * У запроса отмены два кейса по номеру заказа клиента и по номеру платежа в системе Uniteller.
-         * Когда выставлен номер заказа, то Login не используется
-         */
-        $this->assertArrayNotHasKey(UnitellerParameterName::LOGIN, $this->builder->toArray());
-        $this->builder->setLogin('login');
-        $this->assertArrayNotHasKey(UnitellerParameterName::LOGIN, $this->builder->toArray());
-
-        /**
-         * Когда выставлен номер заказа, то Password не используется
-         */
-        $this->assertArrayNotHasKey(UnitellerParameterName::PASSWORD, $this->builder->toArray());
-        $this->builder->setPassword('password');
-        $this->assertArrayNotHasKey(UnitellerParameterName::PASSWORD, $this->builder->toArray());
-
-        $this->assertArrayNotHasKey(UnitellerParameterName::SUBTOTAL_P, $this->builder->toArray());
-        $this->builder->setSubtotalP('10.05');
-        $this->assertArrayHasKey(UnitellerParameterName::SUBTOTAL_P, $this->builder->toArray());
-
-        $this->assertArrayNotHasKey(UnitellerParameterName::CURRENCY, $this->builder->toArray());
-        $this->builder->setCurrency(Currency::RUB);
-        $this->assertArrayHasKey(UnitellerParameterName::CURRENCY, $this->builder->toArray());
-
-        $this->assertArrayNotHasKey(UnitellerParameterName::LANGUAGE, $this->builder->toArray());
-        $this->builder->setLanguage(Language::RU);
-        $this->assertArrayHasKey(UnitellerParameterName::LANGUAGE, $this->builder->toArray());
-
-        $this->assertArrayNotHasKey(UnitellerParameterName::S_FIELDS, $this->builder->toArray());
-        $this->builder->setFields([SFields::ORDER_NUMBER]);
-        $this->assertArrayHasKey(UnitellerParameterName::S_FIELDS, $this->builder->toArray());
-
-        /**
-         * Если выставлен номер платежа в системе Uniteller, тогда также используются Login Password
-         */
-        $this->builder->setBillNumber('5566324');
-        $arr = $this->builder->toArray();
-        $this->assertArrayHasKey(UnitellerParameterName::BILLNUMBER, $arr);
-        $this->assertArrayHasKey(UnitellerParameterName::LOGIN, $arr);
-        $this->assertArrayHasKey(UnitellerParameterName::PASSWORD, $arr);
-    }
-
-    /**
-     * @covers \Tmconsulting\Uniteller\Cancel\FiscalCancelBuilder::getSignature
-     */
-    public function testGetSignature()
-    {
-        $this->builder->setOrderId('order9')
-            ->setShopId('2134423')
-            ->setPassword('password');
-        $this->assertEquals(
-            '19D30DC1E20FA4896EE4D7AF1B718513F1FE393346C07EF7BFD0E0E74D03E58A',
-            $this->builder->getSignature()
+        $container = $this->responseContainer(
+            [new Response(200, [], "OrderNumber;Status;BillNumber\norder9;canceled;000123456789")],
+            function ($request) {
+                $this->assertSame('text/csv', $request->getHeaderLine('Accept'));
+                $this->assertSame(ApiEndpoints::CANCEL, (string)$request->getUri());
+                parse_str((string)$request->getBody(), $parameters);
+                $this->assertSame([
+                    'Shop_ID' => '2134423',
+                    'Billnumber' => '000123456789',
+                    'Login' => '1',
+                    'Password' => 'test password & symbols',
+                ], $parameters);
+            }
         );
-        $this->builder->setSubtotalP(20);
-        $this->assertEquals(
-            '46B2B80B2D9D22A7EC058A4B96077D9326172735A27BD7C5A1D7533C0B89A8CB',
-            $this->builder->getSignature()
-        );
-        $this->builder->setLanguage(Language::EN);
-        $this->assertEquals(
-            '4CD1692633E32C45472677BCBE2378627272A031F6CF040255BD6158541EFBE9',
-            $this->builder->getSignature()
-        );
+        $builder = $container->get(CancelBuilder::class)
+            ->setBillNumber('000123456789')->setShopId('2134423')->setPassword('test password & symbols')->setLogin(1);
+
+        $orders = $builder->process();
+        $this->assertCount(1, $orders);
+        $this->assertSame('000123456789', $orders[0]->getBillNumber());
+        $this->assertSame(Status::CANCELLED, $orders[0]->getStatus());
     }
 
-    /**
-     * @covers \Tmconsulting\Uniteller\Cancel\FiscalCancelBuilder::getRequestName
-     */
-    public function testGetRequestName()
+    /** @dataProvider errorResponses */
+    public function testProviderErrorsAreRaisedWithHttpContext(string $format, string $body): void
     {
-        $this->assertEquals(ApiEndpoints::CANCEL, $this->builder->getEndpoint());
+        $response = new Response(200, [], $body);
+        $builder = $this->responseContainer([$response])->get(CancelBuilder::class)
+            ->setOrderId('order9')->setShopId('2134423')->setPassword('password')->setFormat($format);
+
+        try {
+            $builder->process();
+            $this->fail('Expected an authentication exception.');
+        } catch (AuthenticationException $e) {
+            $this->assertSame('Authentication error', $e->getMessage());
+            $this->assertSame($response, $e->getResponse());
+            $this->assertSame(ApiEndpoints::CANCEL, (string)$e->getRequest()->getUri());
+        }
     }
 
-    /**
-     * @covers \Tmconsulting\Uniteller\Cancel\FiscalCancelBuilder::process
-     */
-    public function testProcess()
+    public function errorResponses(): array
     {
-        $decoded = new \Tmconsulting\Uniteller\Request\DecodedResponse(
-            ['Code' => '00', 'Status' => 'canceled'],
-            new \GuzzleHttp\Psr7\Request('POST', $this->builder->getEndpoint()),
-            new \GuzzleHttp\Psr7\Response(200)
-        );
-        $requestManager = $this->createMock(RequestManager::class);
-        $requestManager->expects($this->once())->method('executeRequest')->with($this->builder)->willReturn($decoded);
-        $this->builder->setContainer(new Container([RequestManager::class => $requestManager]));
-        $result = $this->builder->process();
-        $this->assertSame(['Code' => '00', 'Status' => 'canceled'], $result);
+        return [
+            [Format::CSV, "ErrorCode;ErrorMessage\n1;Authentication error"],
+            [Format::XML, '<unitellerresult firstcode="1" secondcode="Authentication error" count="0"/>'],
+        ];
+    }
+
+    public function testCancellationRequiresAnUnambiguousIdentifier(): void
+    {
+        $builder = (new Uniteller())->cancel()
+            ->setOrderId('order9')->setBillNumber('000123456789')->setShopId('2134423')->setPassword('password');
+
+        $this->expectException(NotValidParameterException::class);
+        $builder->toArray();
+    }
+
+    private function signature(array $values): string
+    {
+        $hashes = array_map(static function (string $value): string {
+            return hash('sha256', $value);
+        }, $values);
+
+        return strtoupper(hash('sha256', implode('&', $hashes)));
     }
 }

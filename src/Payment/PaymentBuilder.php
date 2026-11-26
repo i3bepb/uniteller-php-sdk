@@ -3,7 +3,11 @@
 namespace Tmconsulting\Uniteller\Payment;
 
 use Tmconsulting\Uniteller\Builder\BaseBuilder;
+use Tmconsulting\Uniteller\Dependency\ContainerAwareInterface;
+use Tmconsulting\Uniteller\Dependency\ContainerAwareTrait;
 use Tmconsulting\Uniteller\Exception\Configuration\ConfigurationException;
+use Tmconsulting\Uniteller\Exception\InvalidResponseException;
+use Tmconsulting\Uniteller\Exception\OperationFailedException;
 use Tmconsulting\Uniteller\Exception\Parameter\RequiredParameterException;
 use Tmconsulting\Uniteller\Parameter\AmountParameter;
 use Tmconsulting\Uniteller\Parameter\BooleanParameter;
@@ -24,6 +28,10 @@ use Tmconsulting\Uniteller\Parameter\ReceiptParameter;
 use Tmconsulting\Uniteller\Parameter\ScalarParameter;
 use Tmconsulting\Uniteller\Parameter\StringParameter;
 use Tmconsulting\Uniteller\Parameter\UrlParameter;
+use Tmconsulting\Uniteller\Request\ApiEndpoints;
+use Tmconsulting\Uniteller\Request\Format;
+use Tmconsulting\Uniteller\Request\ParserInterface;
+use Tmconsulting\Uniteller\Request\RequestManager;
 
 /**
  * Описывает сценарии (кейсы) инициации оплаты через платёжную форму в Uniteller.
@@ -32,6 +40,8 @@ use Tmconsulting\Uniteller\Parameter\UrlParameter;
  * @method $this setShopId(string|int $shopId) Идентификатор точки продажи в системе Uniteller.
  * @method string|null getShopId()
  * @method bool hasShopId()
+ *
+ * @method $this setTokenId(int $tokenId) Идентификатор привязанного счёта СБП (до 11 цифр).
  *
  * @method $this setPassword(string|int $password) Пароль. Доступен Merchant-у в Личном кабинете.
  * @method string|null getPassword()
@@ -196,8 +206,10 @@ use Tmconsulting\Uniteller\Parameter\UrlParameter;
  * @method bool|null getReceipt()
  * @method bool hasReceipt()
  */
-class PaymentBuilder extends BaseBuilder
+class PaymentBuilder extends BaseBuilder implements ContainerAwareInterface
 {
+    use ContainerAwareTrait;
+
     /**
      * @var bool Чек обязательный параметр.
      */
@@ -225,6 +237,7 @@ class PaymentBuilder extends BaseBuilder
         $this->parameters->add(
             new ScalarParameter(CanonicalParameterName::SHOP_ID, UnitellerParameterName::SHOP_IDP)
         );
+        $this->parameters->add(new IntParameter('TokenId', 'Token_IDP', 0, 99999999999));
         // Адрес (до 128 символов)
         $this->parameters->add(
             new StringParameter(CanonicalParameterName::ADDRESS, UnitellerParameterName::ADDRESS, 128)
@@ -478,15 +491,10 @@ class PaymentBuilder extends BaseBuilder
      *
      * @throws \Tmconsulting\Uniteller\Exception\Parameter\RequiredParameterException
      */
-    protected function validateRequired(): void
+    protected function validateRequired(bool $requireOrderId = true): void
     {
-        if (!$this->hasPassword()) {
-            throw new RequiredParameterException(UnitellerParameterName::PASSWORD);
-        }
-        if (!$this->hasShopId()) {
-            throw new RequiredParameterException(UnitellerParameterName::SHOP_IDP);
-        }
-        if (!$this->hasOrderId()) {
+        $this->validateCredentials();
+        if ($requireOrderId && !$this->hasOrderId()) {
             throw new RequiredParameterException(UnitellerParameterName::ORDER_IDP);
         }
         if (!$this->hasSubtotal()) {
@@ -499,10 +507,18 @@ class PaymentBuilder extends BaseBuilder
                 . UnitellerParameterName::URL_RETURN_OK . '/' . UnitellerParameterName::URL_RETURN_NO
             );
         }
-        if ($this->requireReceipt) {
-            if (!$this->hasReceipt()) {
-                throw new RequiredParameterException(UnitellerParameterName::RECEIPT);
-            }
+        if ($this->requireReceipt && !$this->hasReceipt()) {
+            throw new RequiredParameterException(UnitellerParameterName::RECEIPT);
+        }
+    }
+
+    private function validateCredentials(): void
+    {
+        if (!$this->hasPassword()) {
+            throw new RequiredParameterException(UnitellerParameterName::PASSWORD);
+        }
+        if (!$this->hasShopId()) {
+            throw new RequiredParameterException(UnitellerParameterName::SHOP_IDP);
         }
     }
 
@@ -580,6 +596,14 @@ class PaymentBuilder extends BaseBuilder
     }
 
     /**
+     * @return string Формат ответа на регистрацию заказа.
+     */
+    public function getResponseFormat(): string
+    {
+        return Format::JSON;
+    }
+
+    /**
      * @param bool $requireReceipt
      *
      * @return static
@@ -653,35 +677,148 @@ class PaymentBuilder extends BaseBuilder
     }
 
     /**
-     * Генерация url до формы бронирования.
+     * Регистрирует заказ через API Uniteller и возвращает полученную платёжную ссылку.
+     * Если OrderID не задан, Uniteller назначает его при регистрации.
+     * Выполняет один POST. При повторе вызывающая сторона может передать тот же OrderID.
+     * Для регистрации OrderLifetime задаётся в секундах с точностью до целой минуты.
+     * При фискализации подписывается Receipt, при преавторизации — Preauth и Subtotal в рублях.
+     * API регистрации по ссылке не передаёт признак выбора режима печати чека аванса.
      *
      * @return \Tmconsulting\Uniteller\Payment\PaymentLink
+     *
+     * @throws \Psr\Container\NotFoundExceptionInterface
+     * @throws \ReflectionException
+     * @throws \Tmconsulting\Uniteller\Exception\OperationFailedException
      */
     public function process(): PaymentLink
     {
-        $parameters = $this->toArray();
+        $parameters = $this->registrationParameters();
+        $registerUrl = $this->getEndpoint() === ApiEndpoints::PAYMENT
+            ? ApiEndpoints::PAYMENT_REGISTER : ApiEndpoints::FISCAL_PAYMENT_REGISTER;
+        if ($this->container === null) {
+            throw new ConfigurationException('Payment registration requires a container with an HTTP transport.');
+        }
+        $format = $this->getResponseFormat();
+        $this->container->set(ParserInterface::class, Format::getParserByFormat($format));
+        $requestManager = $this->container->get(RequestManager::class);
+        $response = $requestManager->executePost($registerUrl, $parameters, $format);
+        $data = $response->getData();
 
-        if ($this->debug) {
-            $context = [
-                'uniteller' => [
-                    'parameters' => $parameters,
-                    'method'     => 'GET',
-                ]
-            ];
-            if ($this->hasReceipt()) {
-                $context['uniteller']['receipt'] = $this->getReceipt();
-            }
-
-            $this->logger->debug('uniteller.payment_form.url_generated', $context);
+        $code = $data['Code'] ?? null;
+        if ($response->getResponse()->getStatusCode() !== 200 || !is_string($code) || !preg_match('/^\d{2}$/D', $code)) {
+            throw new InvalidResponseException('Invalid payment registration response.');
+        }
+        if (!in_array($code, ['00', '04'], true)) {
+            $note = is_string($data['Note'] ?? null) ? $data['Note'] : '';
+            throw new OperationFailedException(
+                trim("Payment registration failed ($code): $note"), $response->getRequest(), $response->getResponse()
+            );
+        }
+        $link = $data['Link'] ?? null;
+        if (!is_string($link) || !filter_var($link, FILTER_VALIDATE_URL)
+            || !in_array(parse_url($link, PHP_URL_SCHEME), ['https', 'http'], true)) {
+            throw new InvalidResponseException('Invalid Link in payment registration response.');
         }
 
-        $uri = sprintf('%s?%s', $this->getEndpoint(), http_build_query($parameters));
+        return new PaymentLink($link);
+    }
 
-        return new PaymentLink($uri);
+    /** Поля регистрации по разделу 4.1.7 интернет-эквайринга и разделу 3.17 фискализации. */
+    private function registrationParameters(): array
+    {
+        $seconds = $this->getOrderLifetime();
+        if ($seconds !== null && ($seconds % 60 !== 0 || intdiv($seconds, 3600) > 999)) {
+            throw new ConfigurationException('Registration OrderLifeTime must be whole minutes up to 999:59.');
+        }
+        $orderLifetime = $seconds === null ? '' : sprintf('%03d:%02d', intdiv($seconds, 3600), intdiv($seconds % 3600, 60));
+        $parameters = [
+            'OrderID' => (string)$this->getOrderId(),
+            'UPID' => (string)$this->getShopId(),
+            'OrderLifeTime' => $orderLifetime,
+            'CurrentDate' => (new \DateTimeImmutable('now', new \DateTimeZone('Europe/Moscow')))->format('Y-m-d H:i:s'),
+        ];
+        if (mb_strlen($parameters['OrderID'], 'UTF-8') > 64 || mb_strlen($parameters['UPID'], 'UTF-8') > 16) {
+            throw new ConfigurationException('Registration accepts OrderID up to 64 characters and UPID up to 16.');
+        }
+        $optional = [
+            'URL_RETURN', 'URL_RETURN_OK', 'URL_RETURN_NO', 'IsRecurrentStart', 'CallbackFields',
+            'CallbackFormat', 'MerchantOrderId', 'PaymentTypeLimits', 'Customer_IDP', 'Card_IDP', 'Email',
+        ];
+        $mapped = ['Shop_IDP', 'Order_IDP', 'OrderLifetime', 'Subtotal_P'];
+        $extra = [];
+        switch ($this->getEndpoint()) {
+            case ApiEndpoints::PAYMENT:
+                $this->validateRequired(false);
+                $parameters['Subtotal_P'] = $this->registrationSubtotal();
+                $parameters['Lifetime'] = $this->getLifetime() ?? '';
+                $optional = array_merge($optional, ['Preauth', 'Currency', 'BackUrl', 'DeepLink', 'Token_IDP']);
+                break;
+            case ApiEndpoints::FISCAL_PAYMENT:
+                $this->validateCredentials();
+                $receipt = $this->parameters->get(CanonicalParameterName::RECEIPT)->getReceipt();
+                if ($receipt === null) {
+                    throw new RequiredParameterException(UnitellerParameterName::RECEIPT);
+                }
+                if ($this->hasSubtotal() && $this->getSubtotal() != $receipt->getTotal()) {
+                    throw new ConfigurationException('Registration amount must match the Receipt total.');
+                }
+                $parameters['Receipt'] = $receipt->toBase64();
+                if (strlen($parameters['Receipt']) > 29999) {
+                    throw new ConfigurationException('Registration Receipt exceeds 29999 base64 characters.');
+                }
+                $optional = array_merge($optional, ['BackUrl', 'DeepLink']);
+                if ($this->paymentType !== null && !$this->hasPaymentTypeLimits()) {
+                    $limits = clone $this->parameters->get(CanonicalParameterName::PAYMENT_TYPE_LIMITS);
+                    $limits->setValue([$this->paymentType => [$receipt->getTotal(), $receipt->getTotal()]]);
+                    $extra['PaymentTypeLimits'] = $limits->getValue();
+                }
+                break;
+            case ApiEndpoints::FISCAL_PREAUTH_PAYMENT:
+            case ApiEndpoints::FISCAL_PREAUTH_PAYMENT_WITH_ADVANCE_RECEIPT:
+                $this->validateCredentials();
+                if ($this->hasCurrency() && $this->getCurrency() !== Currency::RUB) {
+                    throw new ConfigurationException('Fiscal preauthorization registration requires RUB.');
+                }
+                $mapped[] = 'Currency';
+                $parameters['Preauth'] = '1';
+                $parameters['Subtotal'] = $this->registrationSubtotal();
+                break;
+            default:
+                throw new ConfigurationException('Unsupported endpoint for payment registration.');
+        }
+        $signed = $parameters;
+        $signed['Password'] = $this->getPassword();
+        $parameters['Signature'] = $this->signatureCreator->setParameters($signed)->createSha256();
+        $parameters += $extra;
+        foreach ($this->parameters->all() as $parameter) {
+            $name = $parameter->getUnitellerName();
+            if (!$parameter->hasValue() || !$parameter->isShouldBeSent()) {
+                continue;
+            }
+            if (in_array($name, $optional, true)) {
+                $parameters[$name] = $parameter->getValue();
+            } elseif (!array_key_exists($name, $parameters) && !in_array($name, $mapped, true)) {
+                throw new ConfigurationException("Unsupported payment registration field: $name.");
+            }
+        }
+
+        return $parameters;
+    }
+
+    private function registrationSubtotal(): string
+    {
+        if (!$this->hasSubtotal()) {
+            throw new RequiredParameterException(UnitellerParameterName::SUBTOTAL);
+        }
+        $subtotal = (string)$this->getSubtotal();
+        if (strlen(explode('.', $subtotal)[0]) > 10) {
+            throw new ConfigurationException('Registration amount allows at most 10 digits before the decimal point.');
+        }
+        return $subtotal;
     }
 
     /**
-     * Генерация url до формы бронирования.
+     * Формирует ссылку для перехода на платёжную форму с параметрами в URL.
      *
      * @return \Tmconsulting\Uniteller\Payment\PaymentLink
      */
@@ -689,19 +826,17 @@ class PaymentBuilder extends BaseBuilder
     {
         $parameters = $this->toArray();
 
-        if ($this->debug) {
-            $context = [
-                'uniteller' => [
-                    'parameters' => $parameters,
-                    'method'     => 'GET',
-                ]
-            ];
-            if ($this->hasReceipt()) {
-                $context['uniteller']['receipt'] = $this->getReceipt();
-            }
-
-            $this->logger->debug('uniteller.payment_form.url_generated', $context);
+        $context = [
+            'uniteller' => [
+                'parameters' => $parameters,
+                'method'     => 'GET',
+            ]
+        ];
+        if ($this->hasReceipt()) {
+            $context['uniteller']['receipt'] = $this->getReceipt();
         }
+
+        $this->logger->info('uniteller.payment_form.url_generated', $context);
 
         $url = sprintf('%s?%s', $this->getEndpoint(), http_build_query($parameters));
 

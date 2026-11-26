@@ -22,7 +22,7 @@ $builder->setShopId($shopId)
     ->setCallbackFields(CallbackFields::toArray())
     ->setEmail($email);
 
-$uriWithReceipt = $builder->process()->getUrl();
+$uriWithReceipt = $builder->generateUrl()->getUrl();
 
 echo <<< HTML
     <p>Оплата с преавторизацией и фискализацией (с чеком аванса)</p>

@@ -19,12 +19,10 @@ class BuilderFormatsTest extends ResponseTestCase
         $body = $format === Format::CSV
             ? "OrderNumber;Status\norder123;authorized"
             : '<unitellerresult><orders><order><ordernumber>order123</ordernumber></order></orders></unitellerresult>';
-        $container = $this->responseContainer([new Response(200, [], $body)], function ($request) use ($format, $code) {
+        $container = $this->responseContainer([new Response(200, [], $body)], function ($request) use ($code) {
             parse_str((string)$request->getBody(), $parameters);
             $this->assertSame((string)$code, $parameters['Format']);
-            $this->assertSame(
-                $format === Format::CSV ? 'text/csv' : 'application/xml', $request->getHeaderLine('Accept')
-            );
+            $this->assertFalse($request->hasHeader('Accept'));
         });
         $builder = $container->get($class)->setShopId('shop')->setLogin('login')->setPassword('password');
         if ($builder instanceof ConfirmBuilder) {

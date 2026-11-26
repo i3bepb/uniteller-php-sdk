@@ -162,9 +162,9 @@ class ConfirmBuilder extends BaseBuilder implements ContainerAwareInterface
     }
 
     /**
-     * @return string|null Формат ответа.
+     * @return string Формат ответа.
      */
-    public function getResponseFormat(): ?string
+    public function getResponseFormat(): string
     {
         if ($this->hasFormat()) {
             $arr = array_flip(Format::getSupportedForEndpoint($this->getEndpoint()));

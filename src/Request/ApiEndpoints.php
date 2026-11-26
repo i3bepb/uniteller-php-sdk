@@ -14,6 +14,11 @@ final class ApiEndpoints
     const PAYMENT = 'https://wpay.uniteller.ru/pay';
 
     /**
+     * Регистрация заказа для получения платёжной ссылки без фискализации.
+     */
+    const PAYMENT_REGISTER = 'https://api.uniteller.ru/simple/register';
+
+    /**
      * Изменение статуса регистрации карты.
      */
     const CARD = 'https://wpay.uniteller.ru/cardv3';
@@ -42,6 +47,11 @@ final class ApiEndpoints
      * Оплата с фискализацией.
      */
     const FISCAL_PAYMENT = 'https://fpay.uniteller.ru/v2/pay';
+
+    /**
+     * Регистрация заказа с фискализацией для оплаты по ссылке.
+     */
+    const FISCAL_PAYMENT_REGISTER = 'https://fpay.uniteller.ru/v2/api/register';
 
     /**
      * Преавторизация с фискализацией и автоматической печатью чека аванса.

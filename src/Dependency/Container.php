@@ -11,8 +11,9 @@ use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
 use Tmconsulting\Uniteller\Builder\BuilderInterface;
 use Tmconsulting\Uniteller\Callback\Callback;
-use Tmconsulting\Uniteller\Cancel\FiscalCancelBuilder;
+use Tmconsulting\Uniteller\Cancel\CancelBuilder;
 use Tmconsulting\Uniteller\Cancel\CancelResultParser;
+use Tmconsulting\Uniteller\Cancel\FiscalCancelBuilder;
 use Tmconsulting\Uniteller\Confirm\ConfirmBuilder;
 use Tmconsulting\Uniteller\Confirm\FiscalConfirmBuilder;
 use Tmconsulting\Uniteller\Confirm\FiscalConfirmResultParser;
@@ -61,6 +62,7 @@ class Container implements ContainerInterface, DebugAwareInterface
             FiscalConfirmResultParser::class   => FiscalConfirmResultParser::class,
             LegacyResponseParserFactory::class => LegacyResponseParserFactory::class,
             Callback::class                    => Callback::class,
+            CancelBuilder::class               => CancelBuilder::class,
             FiscalCancelBuilder::class         => FiscalCancelBuilder::class,
             ConfirmBuilder::class              => ConfirmBuilder::class,
             LoggerInterface::class             => NullLogger::class,

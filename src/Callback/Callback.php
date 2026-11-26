@@ -105,7 +105,7 @@ class Callback implements LoggingAwareInterface, DebugAwareInterface, ContainerA
         $url = $protocol . '://' . ($_SERVER['HTTP_HOST'] ?? 'localhost') . ($_SERVER['REQUEST_URI'] ?? '');
         $this->logger->info('uniteller.callback.received', [
             'uniteller' => [
-                'url'        => LogSanitizer::sanitizeUri($url, $this->getLoggingPolicy()),
+                'url'        => LogSanitizer::sanitizeUrl($url, $this->getLoggingPolicy()),
                 'datetime'   => date('Y-m-d H:i:s'),
                 'headers'    => ['Content-Type' => $_SERVER['CONTENT_TYPE'] ?? 'application/x-www-form-urlencoded'],
                 'post_data'  => $_POST,

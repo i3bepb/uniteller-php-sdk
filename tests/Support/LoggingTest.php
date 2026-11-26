@@ -199,6 +199,35 @@ class LoggingTest extends TestCase
         $this->assertStringNotContainsString('secret', LogSanitizer::sanitizeBody($deep, $policy, 'application/x-www-form-urlencoded'));
     }
 
+    public function testResponseLogUsesActualFormatAndReportsParseFailure(): void
+    {
+        $policy = new LoggingPolicy();
+        $response = [
+            'expected_format' => 'csv',
+            'headers' => ['Content-Type' => 'application/json'],
+            'body' => '<!DOCTYPE unitellerresult [<!ELEMENT unitellerresult (Password)>'
+                . '<!ELEMENT Password (#PCDATA)>]><unitellerresult><Password>secret</Password></unitellerresult>',
+        ];
+        $logged = LogSanitizer::sanitize($response, $policy);
+        $this->assertSame('csv', $logged['expected_format']);
+        $this->assertSame('xml', $logged['detected_format']);
+        $this->assertStringContainsString('<!DOCTYPE unitellerresult', $logged['body']);
+        $this->assertStringContainsString('<Password>[REDACTED]</Password>', $logged['body']);
+        $this->assertStringNotContainsString('secret', $logged['body']);
+
+        $response['body'] = '<Password>secret';
+        $logged = LogSanitizer::sanitize($response, $policy);
+        $this->assertSame('[unparsed body: 16 bytes]', $logged['body']);
+        $this->assertSame('invalid_xml', $logged['body_parse_error']);
+        $this->assertArrayNotHasKey('detected_format', $logged);
+
+        unset($response['headers']);
+        $response['body'] = 'OrderID;Password';
+        $logged = LogSanitizer::sanitize($response, $policy);
+        $this->assertSame("OrderID;Password\n", $logged['body']);
+        $this->assertSame('csv', $logged['detected_format']);
+    }
+
     public function testCompleteReceiptsFollowPersonalDataPolicyWithoutDecoding(): void
     {
         $receipt = ['unknown_future_field' => ['secret-receipt-content']];
@@ -334,6 +363,8 @@ class LoggingTest extends TestCase
             $this->assertSame('[REDACTED]', $logger->records[0]['context']['uniteller']['parameters']['Password']);
             $this->assertSame(['Content-Type' => 'application/x-www-form-urlencoded'], $logger->records[0]['context']['uniteller']['headers']);
             $responseLog = $logger->records[1]['context']['uniteller'];
+            $this->assertSame('csv', $responseLog['expected_format']);
+            $this->assertSame('csv', $responseLog['detected_format']);
             $this->assertStringContainsString($mask ? '[REDACTED]' : 'buyer@example.test', $responseLog['body']);
             $this->assertSame(['Content-Type' => 'text/csv'], $responseLog['headers']);
             if ($mask) {

@@ -61,32 +61,6 @@ class RequestManager implements LoggingAwareInterface
     }
 
     /**
-     * @param string $responseFormat Формат ответа
-     *
-     * @return string[]
-     */
-    private function getDefaultHeaders(string $responseFormat): array
-    {
-        $headers = [
-            'Content-Type' => 'application/x-www-form-urlencoded',
-        ];
-
-        switch ($responseFormat) {
-            case Format::XML:
-                $headers['Accept'] = 'application/xml';
-                break;
-            case Format::CSV:
-                $headers['Accept'] = 'text/csv';
-                break;
-            case Format::JSON:
-                $headers['Accept'] = 'application/json';
-                break;
-        }
-
-        return $headers;
-    }
-
-    /**
      * @param string $requestId
      * @param \Psr\Http\Message\RequestInterface $request
      * @param string $uri
@@ -108,18 +82,20 @@ class RequestManager implements LoggingAwareInterface
     /**
      * @param string $requestId
      * @param \Psr\Http\Message\ResponseInterface $response
+     * @param string $expectedFormat Формат ответа, запрошенный билдером.
      */
-    private function logResponse(string $requestId, ResponseInterface $response)
+    private function logResponse(string $requestId, ResponseInterface $response, string $expectedFormat)
     {
         $body = (string)$response->getBody();
         $response->getBody()->rewind();
 
         $this->logger->info('uniteller.http.response_received', [
             'uniteller' => [
-                'request_id' => $requestId,
-                'statusCode' => $response->getStatusCode(),
-                'headers'    => ['Content-Type' => $response->getHeaderLine('Content-Type')],
-                'body'       => $body,
+                'request_id'      => $requestId,
+                'statusCode'      => $response->getStatusCode(),
+                'headers'         => ['Content-Type' => $response->getHeaderLine('Content-Type')],
+                'expected_format' => $expectedFormat,
+                'body'            => $body,
             ]
         ]);
     }
@@ -158,22 +134,25 @@ class RequestManager implements LoggingAwareInterface
      */
     public function executeRequest(BuilderInterface $builder): DecodedResponse
     {
-        $url = $builder->getEndpoint();
-        $data = $builder->toArray();
-        $responseFormat = $builder->getResponseFormat();
+        return $this->executePost($builder->getEndpoint(), $builder->toArray(), $builder->getResponseFormat());
+    }
+
+    /**
+     * Отправляет параметры формы и декодирует ответ настроенным парсером.
+     */
+    public function executePost(string $url, array $data, string $expectedFormat): DecodedResponse
+    {
         $requestId = $this->generateRequestId();
 
         $body = http_build_query($data);
 
         $request = $this->requestFactory->createRequest('POST', $url)
+            ->withHeader('Content-Type', 'application/x-www-form-urlencoded')
             ->withBody($this->streamFactory->createStream($body));
-        foreach ($this->getDefaultHeaders($responseFormat) as $name => $value) {
-            $request = $request->withHeader($name, $value);
-        }
 
         $this->logRequest($requestId, $request, $url, $data);
         $response = $this->httpClient->sendRequest($request);
-        $this->logResponse($requestId, $response);
+        $this->logResponse($requestId, $response, $expectedFormat);
 
         $this->validateResponse($request, $response);
 

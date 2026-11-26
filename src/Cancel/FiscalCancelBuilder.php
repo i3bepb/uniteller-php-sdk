@@ -164,9 +164,9 @@ class FiscalCancelBuilder extends BaseBuilder implements ContainerAwareInterface
     }
 
     /**
-     * @return string|null Формат ответа.
+     * @return string Формат ответа.
      */
-    public function getResponseFormat(): ?string
+    public function getResponseFormat(): string
     {
         return Format::JSON;
     }

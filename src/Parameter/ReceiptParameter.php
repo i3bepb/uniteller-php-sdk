@@ -32,4 +32,10 @@ class ReceiptParameter extends BaseParameter
     {
         return $this->value instanceof Receipt ? $this->value->toBase64() : null;
     }
+
+    /** Возвращает исходный чек до кодирования для передачи в Uniteller. */
+    public function getReceipt(): ?Receipt
+    {
+        return $this->value;
+    }
 }

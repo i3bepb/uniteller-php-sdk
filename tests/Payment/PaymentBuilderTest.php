@@ -14,7 +14,7 @@ use Tmconsulting\Uniteller\Parameter\Enum\UnitellerParameterName;
 use Tmconsulting\Uniteller\Payment\PaymentBuilder;
 use Tmconsulting\Uniteller\Payment\PaymentLink;
 use Tmconsulting\Uniteller\Request\ApiEndpoints;
-use Tmconsulting\Uniteller\Signature\SignatureInterface;
+use Tmconsulting\Uniteller\Signature\Signature;
 use Tmconsulting\Uniteller\Tests\TestCase;
 
 /**
@@ -26,10 +26,11 @@ class PaymentBuilderTest extends TestCase
 
     protected function setUp(): void
     {
-        $signatureCreator = $this->createMock(SignatureInterface::class);
-        $signatureCreator->method('setFields')->willReturnSelf();
+        $signatureCreator = $this->createMock(Signature::class);
+        $signatureCreator->method('setParameters')->willReturnSelf();
         $signatureCreator->method('createMd5')->willReturn('mocked_signature');
         $this->builder = new PaymentBuilder($signatureCreator);
+        $this->builder->setLogger(new \Psr\Log\NullLogger());
     }
 
     public static function dataProviderGetOrderIdp(): array
@@ -657,18 +658,17 @@ class PaymentBuilderTest extends TestCase
         $this->assertEquals(ApiEndpoints::PAYMENT, $this->builder->getEndpoint());
     }
 
-    public function testProcess()
+    public function testGenerateUrl()
     {
-        $this->builder->setBaseUri('https://example.com')
-            ->setShopId('shop')
+        $this->builder->setShopId('shop')
             ->setOrderId('123')
-            ->setSubtotalP(100)
+            ->setSubtotal(100)
             ->setPassword('password')
             ->setUrlReturnOk('https://ok.url')
             ->setUrlReturnNo('https://no.url');
 
-        $uri = $this->builder->process();
+        $uri = $this->builder->generateUrl();
         $this->assertInstanceOf(PaymentLink::class, $uri);
-        $this->assertEquals('https://example.com/pay?Shop_IDP=shop&Order_IDP=123&Subtotal_P=100&URL_RETURN_OK=https%3A%2F%2Fok.url&URL_RETURN_NO=https%3A%2F%2Fno.url&Signature=mocked_signature', $uri->getUrl());
+        $this->assertEquals(ApiEndpoints::PAYMENT . '?Shop_IDP=shop&Order_IDP=123&Subtotal_P=100&URL_RETURN_OK=https%3A%2F%2Fok.url&URL_RETURN_NO=https%3A%2F%2Fno.url&Signature=mocked_signature', $uri->getUrl());
     }
 }

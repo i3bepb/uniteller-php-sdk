@@ -22,9 +22,9 @@ interface BuilderInterface
     public function getEndpoint(): string;
 
     /**
-     * @return string|null Формат ответа.
+     * @return string Формат ответа.
      */
-    public function getResponseFormat(): ?string;
+    public function getResponseFormat(): string;
 
     /**
      * Выполнение.

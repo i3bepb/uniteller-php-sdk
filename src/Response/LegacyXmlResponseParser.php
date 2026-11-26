@@ -90,7 +90,7 @@ class LegacyXmlResponseParser implements LegacyResponseParserInterface
                     ->setCardHolder((!empty($item['cardholder']) ? $item['cardholder'] : ''))
                     ->setIp((!empty($item['ipaddress']) ? $item['ipaddress'] : ''))
                     ->setProtocolTypeName((!empty($item['protocoltypename']) ? $item['protocoltypename'] : ''))
-                    ->setBillNumber((int)(!empty($item['billnumber']) ? $item['billnumber'] : 0))
+                    ->setBillNumber(!empty($item['billnumber']) ? $item['billnumber'] : '0')
                     ->setBankName((!empty($item['bankname']) ? $item['bankname'] : ''))
                     ->setStatus((string)(!empty($item['status']) ? $item['status'] : ''))
                     ->setErrorCode((int)(!empty($item['error_code']) ? $item['error_code'] : 0))
@@ -122,7 +122,7 @@ class LegacyXmlResponseParser implements LegacyResponseParserInterface
     }
 
     /**
-     * Проверяет ErrorMessage и код ошибки из ErrorCode либо Result.
+     * Проверяет атрибуты firstcode/secondcode, а также ErrorMessage и код из ErrorCode либо Result.
      * При отсутствии кода подбирает исключение по тексту сообщения.
      *
      * @param array $data Декодированные поля XML-ответа.
@@ -131,10 +131,14 @@ class LegacyXmlResponseParser implements LegacyResponseParserInterface
      *
      * @return void
      *
-     * @throws \Tmconsulting\Uniteller\Exception\ErrorException Если присутствует ErrorMessage.
+     * @throws \Tmconsulting\Uniteller\Exception\ErrorException Если ответ содержит ошибку Uniteller.
      */
     protected function parseErrors($data, RequestInterface $request, ResponseInterface $response)
     {
+        $attributes = $data['@attributes'] ?? [];
+        if (!empty($attributes['firstcode'])) {
+            throw ExceptionFactory::create($attributes['firstcode'], $attributes['secondcode'] ?? '', $request, $response);
+        }
         if (isset($data['ErrorMessage']) && isset($data['ErrorCode'])) {
             throw ExceptionFactory::create($data['ErrorCode'], $data['ErrorMessage'], $request, $response);
         }

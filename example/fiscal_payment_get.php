@@ -52,7 +52,7 @@ $receipt = new Receipt(
 
 $builderWithReceipt->setShopId($shopId)
     ->setPassword($password)
-    ->setOrderId('receipt_order_16')
+    ->setOrderId('receipt_order_17')
     ->setSubtotal(2)
     ->setLifetime(360)
     ->setUrlReturnOk('https://google.com/?q=success')
@@ -61,7 +61,7 @@ $builderWithReceipt->setShopId($shopId)
     ->setCallbackFields(CallbackFields::toArray())
     ->setEmail($email);
 
-$uriWithReceipt = $builderWithReceipt->process()->getUrl();
+$uriWithReceipt = $builderWithReceipt->generateUrl()->getUrl();
 
 echo <<< HTML
     <h2>Оплата с фискализацией</h2>

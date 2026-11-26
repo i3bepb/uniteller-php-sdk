@@ -4,6 +4,7 @@ namespace Tmconsulting\Uniteller\Support;
 
 use Tmconsulting\Uniteller\Parameter\Enum\SFields;
 use Tmconsulting\Uniteller\Parameter\Enum\UnitellerParameterName;
+use Tmconsulting\Uniteller\Request\Format;
 
 /**
  * Подготавливает данные к записи в лог, маскируя чувствительные значения.
@@ -81,7 +82,18 @@ final class LogSanitizer
                     continue;
                 }
                 if (in_array($name, ['body', 'raw_post'], true)) {
-                    $parameters[$key] = self::sanitizeBody($value, $policy, $contentType, $depth + 1);
+                    if ($name === 'body' && array_key_exists('expected_format', $parameters)) {
+                        $expectedFormat = $parameters['expected_format'];
+                        $parameters = array_replace($parameters, self::sanitizeBodyDetails(
+                            $value,
+                            $policy,
+                            $contentType,
+                            $depth + 1,
+                            is_string($expectedFormat) ? $expectedFormat : null
+                        ));
+                    } else {
+                        $parameters[$key] = self::sanitizeBody($value, $policy, $contentType, $depth + 1);
+                    }
                 } elseif (in_array($name, [
                     'uri',
                     'url',
@@ -92,7 +104,7 @@ final class LogSanitizer
                     UnitellerParameterName::DEEP_LINK,
                     SFields::LK_ORDER_URL,
                 ], true)) {
-                    $parameters[$key] = self::sanitizeUri($value, $policy);
+                    $parameters[$key] = self::sanitizeUrl($value, $policy);
                 } elseif (in_array($name, ['query', 'querystring'], true)) {
                     $parameters[$key] = self::sanitizeBody($value, $policy, 'application/x-www-form-urlencoded', $depth + 1);
                 }
@@ -123,22 +135,21 @@ final class LogSanitizer
     }
 
     /**
-     * Подготавливает URI к логированию, маскируя параметры строки запроса.
+     * Подготавливает URL к логированию, маскируя параметры строки запроса.
      *
-     * Сохраняет схему, хост, порт и путь; имя пользователя, пароль и фрагмент
-     * в результат не включаются. Query-параметры обрабатываются как
-     * form-urlencoded. Содержимое пути не маскируется.
+     * Сохраняет схему, хост, порт и путь; имя пользователя, пароль и фрагмент в результат не включаются.
+     * Query-параметры обрабатываются как form-urlencoded. Содержимое пути не маскируется.
      *
-     * @param string $uri Исходный URI.
+     * @param string $uri Исходный URL.
      * @param \Tmconsulting\Uniteller\Support\LoggingPolicy $policy Политика маскирования query-параметров.
      *
-     * @return string Обработанный URI или маркер [invalid URI], если parse_url() завершился ошибкой.
+     * @return string Обработанный URL или маркер [invalid URL], если parse_url() завершился ошибкой.
      */
-    public static function sanitizeUri(string $uri, LoggingPolicy $policy): string
+    public static function sanitizeUrl(string $uri, LoggingPolicy $policy): string
     {
         $parts = parse_url($uri);
         if ($parts === false) {
-            return '[invalid URI]';
+            return '[invalid URL]';
         }
         $result = isset($parts['scheme']) ? $parts['scheme'] . ':' : '';
         if (isset($parts['host'])) {
@@ -155,9 +166,9 @@ final class LogSanitizer
     /**
      * Подготавливает строковое тело сообщения к логированию.
      *
-     * Определяет JSON, XML и CSV по Content-Type или содержимому; form-urlencoded обрабатывается при явно указанном типе.
+     * Определяет JSON, XML и CSV по содержимому и Content-Type. Для form-urlencoded нужен явно указанный тип.
      * После разбора маскирует поля и заново сериализует данные, поэтому исходное форматирование может измениться.
-     * XML загружается без сетевого доступа, документы с DTD отклоняются.
+     * XML загружается без сетевого доступа. Объявление DOCTYPE сохраняется в логе.
      *
      * Некорректное или неподдерживаемое тело заменяется маркером его размера.
      * При глубине больше 64 возвращается маркер маскирования целого значения.
@@ -169,36 +180,105 @@ final class LogSanitizer
      * @param int $depth Текущая глубина обработки вложенных данных.
      *
      * @return string Обработанное тело или маркер, заменяющий его содержимое.
+     *
+     * @throws \DOMException
      */
     public static function sanitizeBody(string $body, LoggingPolicy $policy, string $contentType = '', int $depth = 0): string
     {
+        return self::sanitizeBodyDetails($body, $policy, $contentType, $depth)['body'];
+    }
+
+    /**
+     * @return array Обработанное тело с определённым форматом или кодом ошибки разбора.
+     */
+    private static function sanitizeBodyDetails(
+        string $body,
+        LoggingPolicy $policy,
+        string $contentType,
+        int $depth,
+        ?string $expectedFormat = null
+    ): array {
         if ($body === '') {
-            return '';
+            return ['body' => ''];
         }
         if ($depth > 64) {
-            return self::MASK;
+            return ['body' => self::MASK];
         }
-        $trimmed = ltrim($body);
+        $trimmed = ltrim(strncmp($body, "\xEF\xBB\xBF", 3) === 0 ? substr($body, 3) : $body);
         if ($trimmed === '') {
-            return $body;
+            return ['body' => $body];
         }
-        if (strpos($contentType, 'json') !== false || $trimmed[0] === '{' || $trimmed[0] === '[') {
+        if ($trimmed[0] === '<') {
+            $candidateFormats = [Format::XML];
+        } elseif ($trimmed[0] === '{' || $trimmed[0] === '[') {
+            $candidateFormats = [Format::JSON];
+        } else {
+            $format = self::formatFromContentType($contentType);
+            $candidateFormats = $format === null ? [] : [$format];
+            if ($format !== 'form_urlencoded') {
+                if (in_array($expectedFormat, [Format::XML, Format::JSON, Format::CSV], true)) {
+                    $candidateFormats[] = $expectedFormat;
+                }
+                if (strpos($body, "\n") !== false) {
+                    $candidateFormats[] = Format::CSV;
+                }
+            }
+        }
+
+        $error = null;
+        foreach (array_unique($candidateFormats) as $format) {
+            $sanitized = self::sanitizeBodyAs($body, $policy, $format, $depth);
+            if ($sanitized !== null) {
+                return ['body' => $sanitized, 'detected_format' => $format];
+            }
+            $error = $error ?? 'invalid_' . $format;
+        }
+
+        return ['body' => self::omittedBody($body), 'body_parse_error' => $error ?? 'unsupported_format'];
+    }
+
+    private static function formatFromContentType(string $contentType): ?string
+    {
+        $mediaType = strtolower(trim(explode(';', $contentType, 2)[0]));
+        switch ($mediaType) {
+            case 'application/json':
+            case 'text/json':
+                return Format::JSON;
+            case 'application/xml':
+            case 'text/xml':
+                return Format::XML;
+            case 'text/csv':
+            case 'application/csv':
+                return Format::CSV;
+            case 'application/x-www-form-urlencoded':
+                return 'form_urlencoded';
+        }
+        if (preg_match('~^[^/\s]+/[^/\s]+\+(json|xml)$~D', $mediaType, $matches)) {
+            return $matches[1];
+        }
+
+        return null;
+    }
+
+    private static function sanitizeBodyAs(string $body, LoggingPolicy $policy, string $format, int $depth): ?string
+    {
+        if ($format === Format::JSON) {
             $data = json_decode($body, true);
             if (json_last_error() === JSON_ERROR_NONE && is_array($data)) {
                 $encoded = json_encode(
                     self::sanitize($data, $policy, $depth),
                     JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES
                 );
-                return $encoded === false ? self::omittedBody($body) : $encoded;
+                return $encoded === false ? null : $encoded;
             }
-            return self::omittedBody($body);
+            return null;
         }
-        if (strpos($contentType, 'xml') !== false || $trimmed[0] === '<') {
+        if ($format === Format::XML) {
             $previous = libxml_use_internal_errors(true);
             try {
                 $document = new \DOMDocument();
-                if (!$document->loadXML($body, LIBXML_NONET) || $document->doctype !== null) {
-                    return self::omittedBody($body);
+                if (!$document->loadXML($body, LIBXML_NONET)) {
+                    return null;
                 }
                 self::sanitizeXmlElement($document->documentElement, $policy);
                 foreach ($document->childNodes as $child) {
@@ -206,17 +286,17 @@ final class LogSanitizer
                         $child->nodeValue = self::MASK;
                     }
                 }
-                return $document->saveXML() ?: self::omittedBody($body);
+                return $document->saveXML() ?: null;
             } finally {
                 libxml_clear_errors();
                 libxml_use_internal_errors($previous);
             }
         }
-        if (strpos($contentType, 'application/x-www-form-urlencoded') !== false) {
+        if ($format === 'form_urlencoded') {
             // parse_str has a configurable input-variable limit. Never log a partially parsed body.
             $limit = (int)ini_get('max_input_vars');
             if ($limit > 0 && substr_count($body, '&') + substr_count($body, ';') + 1 > $limit) {
-                return self::omittedBody($body);
+                return null;
             }
             $invalid = false;
             set_error_handler(static function () use (&$invalid) {
@@ -229,15 +309,12 @@ final class LogSanitizer
                 restore_error_handler();
             }
             if ($invalid) {
-                return self::omittedBody($body);
+                return null;
             }
             return http_build_query(self::sanitize($data, $policy, $depth));
         }
-        if (strpos($contentType, 'csv') !== false || strpos($body, "\n") !== false) {
-            return self::sanitizeCsv($body, $policy, $depth);
-        }
 
-        return self::omittedBody($body);
+        return self::sanitizeCsv($body, $policy, $depth);
     }
 
     /**
@@ -313,16 +390,15 @@ final class LogSanitizer
      * латинские буквы, цифры, подчёркивания, пробелы и дефисы.
      *
      * Каждая строка обрабатывается через sanitize() как ассоциативный массив.
-     * При некорректном заголовке или несовпадении числа значений и колонок
-     * всё тело заменяется маркером его размера.
+     * При некорректном заголовке или несовпадении числа значений и колонок возвращается null.
      *
      * @param string $body Исходный CSV с заголовком колонок.
      * @param \Tmconsulting\Uniteller\Support\LoggingPolicy $policy Политика маскирования данных.
      * @param int $depth Глубина обработки, передаваемая в sanitize().
      *
-     * @return string Заново сформированный CSV или маркер неразобранного тела.
+     * @return string|null Заново сформированный CSV или null при ошибке.
      */
-    private static function sanitizeCsv(string $body, LoggingPolicy $policy, int $depth): string
+    private static function sanitizeCsv(string $body, LoggingPolicy $policy, int $depth): ?string
     {
         $firstLine = strtok($body, "\r\n");
         $delimiter = ';';
@@ -338,23 +414,24 @@ final class LogSanitizer
             rewind($input);
             $header = fgetcsv($input, 0, $delimiter);
             if (!$header || count($header) < 2 || count(array_unique($header)) !== count($header)) {
-                return self::omittedBody($body);
+                return null;
             }
             foreach ($header as $name) {
                 if (!preg_match('/^[A-Za-z_][A-Za-z0-9_ -]*$/D', $name)) {
-                    return self::omittedBody($body);
+                    return null;
                 }
             }
             fputcsv($output, $header, $delimiter);
             while (($row = fgetcsv($input, 0, $delimiter)) !== false) {
                 if (count($row) !== count($header)) {
-                    return self::omittedBody($body);
+                    return null;
                 }
                 $record = self::sanitize(array_combine($header, $row), $policy, $depth);
                 fputcsv($output, array_values($record), $delimiter);
             }
             rewind($output);
-            return stream_get_contents($output);
+            $sanitized = stream_get_contents($output);
+            return $sanitized === false ? null : $sanitized;
         } finally {
             fclose($input);
             fclose($output);
