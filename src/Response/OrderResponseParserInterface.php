@@ -7,7 +7,7 @@ use Tmconsulting\Uniteller\Request\DecodedResponse;
 /**
  * Разбирает заказы и ошибки в ответах методов results, confirm и recurrent.
  */
-interface LegacyResponseParserInterface
+interface OrderResponseParserInterface
 {
     /**
      * @param DecodedResponse $response Декодированный ответ с исходными HTTP-сообщениями.

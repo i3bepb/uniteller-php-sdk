@@ -6,17 +6,16 @@ use Psr\Http\Message\RequestInterface;
 use Psr\Http\Message\ResponseInterface;
 use Tmconsulting\Uniteller\Exception\ErrorException;
 use Tmconsulting\Uniteller\Order\Order;
-use Tmconsulting\Uniteller\Parameter\Enum\SFields;
-use Tmconsulting\Uniteller\Request\ParserCsv;
-use Tmconsulting\Uniteller\Request\DecodedResponse;
-use Tmconsulting\Uniteller\Response\LegacyCsvResponseParser;
 use Tmconsulting\Uniteller\Request\ParserReceiptFromBase64;
+use Tmconsulting\Uniteller\Request\ParserXml;
+use Tmconsulting\Uniteller\Request\DecodedResponse;
+use Tmconsulting\Uniteller\Response\XmlOrderResponseParser;
 use Tmconsulting\Uniteller\Tests\TestCase;
 
 /**
- * @coversDefaultClass \Tmconsulting\Uniteller\Response\LegacyCsvResponseParser
+ * @coversDefaultClass \Tmconsulting\Uniteller\Response\XmlOrderResponseParser
  */
-class LegacyCsvResponseParserTest extends TestCase
+class XmlOrderResponseParserTest extends TestCase
 {
     /**
      * @var \Tmconsulting\Uniteller\Request\ParserReceiptFromBase64
@@ -24,14 +23,23 @@ class LegacyCsvResponseParserTest extends TestCase
     private $parserReceiptMock;
 
     /**
-     * @var \Tmconsulting\Uniteller\Response\LegacyCsvResponseParser
+     * @var \Tmconsulting\Uniteller\Response\XmlOrderResponseParser
      */
-    private $parserCsv;
+    private $parserXml;
 
     protected function setUp(): void
     {
         $this->parserReceiptMock = $this->createMock(ParserReceiptFromBase64::class);
-        $this->parserCsv = new LegacyCsvResponseParser($this->parserReceiptMock);
+        $this->parserXml = new XmlOrderResponseParser($this->parserReceiptMock);
+    }
+
+    public function testParseOrders()
+    {
+        $response = $this->getStubContents('results');
+        $data = (new ParserXml())->parse($response);
+        $orders = $this->parseOrders($data);
+        $this->assertCount(2, $orders);
+        $this->assertEquals('134.255.154.134', $orders[0]->getIp());
     }
 
     public function testParseOrdersWithEmptyData()
@@ -40,24 +48,47 @@ class LegacyCsvResponseParserTest extends TestCase
         $this->assertSame([], $result);
     }
 
-    public function testParseOrdersWithSingleItem()
+    public function testGdsPaymentPurposeIsIndependentOfFirstName()
+    {
+        $data = (new ParserXml())->parse(
+            '<unitellerresult><orders><order><firstname>John</firstname>' .
+            '<gds_payment_purpose_id>123</gds_payment_purpose_id></order></orders></unitellerresult>'
+        );
+        $orders = $this->parseOrders($data);
+
+        $this->assertSame('John', $orders[0]->getFirstName());
+        $this->assertSame(123, $orders[0]->getGdsPaymentPurposeId());
+    }
+
+    public function testMissingGdsPaymentPurposeDoesNotUseNumericFirstName()
+    {
+        $orders = $this->parseOrders(['orders' => ['order' => ['firstname' => '123']]]);
+
+        $this->assertSame('123', $orders[0]->getFirstName());
+        $this->assertSame(0, $orders[0]->getGdsPaymentPurposeId());
+    }
+
+    public function testParseOrdersWithSingleOrder()
     {
         $this->parserReceiptMock->method('parse')
             ->willReturn(['receipt_data']);
 
         $orderData = [
-            [
-                SFields::ORDER_NUMBER           => '123',
-                SFields::RECEIPT                => 'base64receipt',
-                SFields::CVC2                   => '1',
-                SFields::BILL_NUMBER            => '10',
-                SFields::ERROR_CODE             => '20',
-                SFields::PAYMENT_TYPE           => '1',
-                SFields::IS_OTHER_CARD          => '1',
-                SFields::NEED_CONFIRM           => '1',
-                SFields::GDS_PAYMENT_PURPOSE_ID => '5',
-                SFields::SUM                    => '100.50',
-                'Signature'                     => 'sig123'
+            'orders' => [
+                'order' => [
+                    [
+                        'ordernumber' => '123',
+                        'receipt' => 'base64receipt',
+                        'cvc2' => '1',
+                        'billnumber' => '10',
+                        'error_code' => '20',
+                        'paymenttype' => '1',
+                        'isothercard' => '1',
+                        'need_confirm' => '1',
+                        'sum' => '100.50',
+                        'signature' => 'sig123'
+                    ]
+                ]
             ]
         ];
 
@@ -66,6 +97,7 @@ class LegacyCsvResponseParserTest extends TestCase
         $this->assertCount(1, $result);
         $this->assertInstanceOf(Order::class, $result[0]);
 
+        /** @var \Tmconsulting\Uniteller\Order\Order $order */
         $order = $result[0];
         $this->assertSame('123', $order->getOrderNumber());
         $this->assertSame(['receipt_data'], $order->getReceipts());
@@ -75,23 +107,26 @@ class LegacyCsvResponseParserTest extends TestCase
         $this->assertSame(1, $order->getPaymentType());
         $this->assertTrue($order->isOtherCard());
         $this->assertTrue($order->isNeedConfirm());
-        $this->assertSame(5, $order->getGdsPaymentPurposeId());
-        $this->assertSame('100.50', $order->getSum());
+        $this->assertSame('100.5', $order->getSum());
     }
 
-    public function testParseOrdersWithMultipleItems()
+    public function testParseOrdersWithMultipleOrders()
     {
         $this->parserReceiptMock->method('parse')
             ->willReturn([]);
 
         $orderData = [
-            [
-                SFields::ORDER_NUMBER => '123',
-                SFields::MESSAGE      => 'Message 1'
-            ],
-            [
-                SFields::ORDER_NUMBER => '456',
-                SFields::MESSAGE      => 'Message 2'
+            'orders' => [
+                'order' => [
+                    [
+                        'ordernumber' => '123',
+                        'message' => 'Message 1'
+                    ],
+                    [
+                        'ordernumber' => '456',
+                        'message' => 'Message 2'
+                    ]
+                ]
             ]
         ];
 
@@ -104,17 +139,25 @@ class LegacyCsvResponseParserTest extends TestCase
         $this->assertSame('Message 2', $result[1]->getMessage());
     }
 
-    public function testParseOrdersWithoutReceipt()
+    public function testParseOrdersWithSingleOrderNotInArray()
     {
-        $this->parserReceiptMock->expects($this->never())
-            ->method('parse');
+        $this->parserReceiptMock->method('parse')
+            ->willReturn([]);
 
         $orderData = [
-            [SFields::ORDER_NUMBER => '123']
+            'orders' => [
+                'order' => [
+                    'ordernumber' => '123',
+                    'message' => 'Single order'
+                ]
+            ]
         ];
 
         $result = $this->parseOrders($orderData);
-        $this->assertNull($result[0]->getReceipts());
+
+        $this->assertCount(1, $result);
+        $this->assertSame('123', $result[0]->getOrderNumber());
+        $this->assertSame('Single order', $result[0]->getMessage());
     }
 
     public function testParseErrorsWithErrorCodeAndMessage()
@@ -123,7 +166,8 @@ class LegacyCsvResponseParserTest extends TestCase
         $responseMock = $this->createMock(ResponseInterface::class);
 
         $errorData = [
-            ['ErrorCode' => '100', 'ErrorMessage' => 'Test error']
+            'Result' => '100',
+            'ErrorMessage' => 'Test error'
         ];
 
         $this->expectException(ErrorException::class);
@@ -138,7 +182,7 @@ class LegacyCsvResponseParserTest extends TestCase
         $responseMock = $this->createMock(ResponseInterface::class);
 
         $errorData = [
-            ['ErrorMessage' => 'Generic error']
+            'ErrorMessage' => 'Generic error'
         ];
 
         $this->expectException(ErrorException::class);
@@ -153,7 +197,7 @@ class LegacyCsvResponseParserTest extends TestCase
         $responseMock = $this->createMock(ResponseInterface::class);
 
         $this->parseErrors([], $requestMock, $responseMock);
-        $this->parseErrors([['OtherField' => 'value']], $requestMock, $responseMock);
+        $this->parseErrors(['OtherField' => 'value'], $requestMock, $responseMock);
 
         // Если не было исключения, тест пройден
         $this->assertTrue(true);
@@ -161,7 +205,7 @@ class LegacyCsvResponseParserTest extends TestCase
 
     private function parseOrders(array $data): array
     {
-        return $this->parserCsv->parse(new DecodedResponse(
+        return $this->parserXml->parse(new DecodedResponse(
             $data,
             $this->createMock(RequestInterface::class),
             $this->createMock(ResponseInterface::class)
@@ -170,6 +214,6 @@ class LegacyCsvResponseParserTest extends TestCase
 
     private function parseErrors(array $data, RequestInterface $request, ResponseInterface $response): void
     {
-        $this->parserCsv->parse(new DecodedResponse($data, $request, $response));
+        $this->parserXml->parse(new DecodedResponse($data, $request, $response));
     }
 }

@@ -9,7 +9,7 @@ use Tmconsulting\Uniteller\Request\ParserReceiptFromBase64;
 /**
  * Создаёт парсер результата для методов, возвращающих заказы в CSV или XML.
  */
-class LegacyResponseParserFactory
+class OrderResponseParserFactory
 {
     /** @var ParserReceiptFromBase64 Общий парсер фискальных чеков. */
     private $parserReceipt;
@@ -25,19 +25,19 @@ class LegacyResponseParserFactory
     /**
      * @param string $format Имя формата: Format::CSV или Format::XML.
      *
-     * @return LegacyResponseParserInterface Новый парсер заказов и ошибок выбранного формата.
+     * @return OrderResponseParserInterface Новый парсер заказов и ошибок выбранного формата.
      *
      * @throws ParserNotImplementedException Если для формата нет парсера результата.
      */
-    public function create(string $format): LegacyResponseParserInterface
+    public function create(string $format): OrderResponseParserInterface
     {
         switch ($format) {
             case Format::CSV:
-                return new LegacyCsvResponseParser($this->parserReceipt);
+                return new CsvOrderResponseParser($this->parserReceipt);
             case Format::XML:
-                return new LegacyXmlResponseParser($this->parserReceipt);
+                return new XmlOrderResponseParser($this->parserReceipt);
         }
 
-        throw new ParserNotImplementedException('Legacy response parser for format [' . $format . '] is not implemented.');
+        throw new ParserNotImplementedException('Order response parser for format [' . $format . '] is not implemented.');
     }
 }

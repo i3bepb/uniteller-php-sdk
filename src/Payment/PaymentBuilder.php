@@ -676,7 +676,7 @@ class PaymentBuilder extends BaseBuilder
 
         $context = [
             'uniteller' => [
-                'url'        => $url,
+                'url'        => $this->getEndpoint(),
                 'parameters' => $parameters,
                 'method'     => 'GET',
             ]

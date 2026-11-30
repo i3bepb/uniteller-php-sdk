@@ -23,7 +23,7 @@ use Tmconsulting\Uniteller\Request\ApiEndpoints;
 use Tmconsulting\Uniteller\Request\Format;
 use Tmconsulting\Uniteller\Request\ParserInterface;
 use Tmconsulting\Uniteller\Request\RequestManager;
-use Tmconsulting\Uniteller\Response\LegacyResponseParserFactory;
+use Tmconsulting\Uniteller\Response\OrderResponseParserFactory;
 use Tmconsulting\Uniteller\Support\ExceptionContext;
 
 /**
@@ -235,7 +235,7 @@ class CancelBuilder extends BaseBuilder implements BuilderInterface, ContainerAw
             $this->container->set(ParserInterface::class, Format::getParserByFormat($format));
             $requestManager = $this->container->get(RequestManager::class);
             $response = $requestManager->executeRequest($this);
-            $parser = $this->container->get(LegacyResponseParserFactory::class)->create($format);
+            $parser = $this->container->get(OrderResponseParserFactory::class)->create($format);
 
             return $parser->parse($response);
         } catch (\Throwable $e) {

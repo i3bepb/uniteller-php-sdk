@@ -20,8 +20,8 @@ use Tmconsulting\Uniteller\Tests\ResponseTestCase;
 
 class BuilderResponsesTest extends ResponseTestCase
 {
-    /** @dataProvider legacyBuilders */
-    public function testLegacyCsvReturnsOrders(string $class)
+    /** @dataProvider orderResponseBuilders */
+    public function testCsvResponseReturnsOrders(string $class)
     {
         $body = "OrderNumber;Status;BillNumber;Error_Code\norder123;authorized;00001234;0\norder456;paid;00001235;0";
         $container = $this->responseContainer([new Response(200, [], $body)], function ($request) {
@@ -48,20 +48,20 @@ class BuilderResponsesTest extends ResponseTestCase
         $this->assertNull($orders[0]->getReceipts());
     }
 
-    public function legacyBuilders(): array
+    public function orderResponseBuilders(): array
     {
         return [[ResultsBuilder::class], [FiscalResultsBuilder::class], [ConfirmBuilder::class], [RecurrentBuilder::class]];
     }
 
-    /** @dataProvider legacyErrors */
-    public function testLegacyErrorPreservesExceptionAndHttpContext(string $format, string $body)
+    /** @dataProvider orderResponseErrors */
+    public function testOrderResponseErrorPreservesExceptionAndHttpContext(string $format, string $body)
     {
         $response = new Response(200, [], $body);
         $container = $this->responseContainer([$response]);
         $builder = $container->get(ResultsBuilder::class)->setShopId('shop')->setLogin('login')->setPassword('password')->setFormat($format);
         try {
             $builder->process();
-            $this->fail('Expected legacy authentication exception');
+            $this->fail('Expected authentication exception');
         } catch (AuthenticationException $e) {
             $this->assertSame('Authentication error', $e->getMessage());
             $this->assertSame($response, $e->getResponse());
@@ -69,7 +69,7 @@ class BuilderResponsesTest extends ResponseTestCase
         }
     }
 
-    public function legacyErrors(): array
+    public function orderResponseErrors(): array
     {
         return [
             [Format::CSV, "ErrorCode;ErrorMessage\n1;Authentication error"],

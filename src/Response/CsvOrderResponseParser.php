@@ -13,7 +13,7 @@ use Tmconsulting\Uniteller\Request\ParserReceiptFromBase64;
 /**
  * Разбирает заказы и ошибки CSV-ответов, сохраняя прежние правила заполнения полей.
  */
-class LegacyCsvResponseParser implements LegacyResponseParserInterface
+class CsvOrderResponseParser implements OrderResponseParserInterface
 {
     /** @var ParserReceiptFromBase64 Парсер фискальных чеков заказа. */
     private $parserReceipt;

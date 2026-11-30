@@ -12,7 +12,7 @@ use Tmconsulting\Uniteller\Request\ParserReceiptFromBase64;
 /**
  * Разбирает заказы и ошибки XML-ответов, сохраняя прежние правила заполнения полей.
  */
-class LegacyXmlResponseParser implements LegacyResponseParserInterface
+class XmlOrderResponseParser implements OrderResponseParserInterface
 {
     /** @var ParserReceiptFromBase64 Парсер фискальных чеков заказа. */
     private $parserReceipt;

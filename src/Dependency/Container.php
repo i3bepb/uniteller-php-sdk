@@ -25,7 +25,7 @@ use Tmconsulting\Uniteller\Request\ParserCsv;
 use Tmconsulting\Uniteller\Request\ParserInterface;
 use Tmconsulting\Uniteller\Request\ParserReceiptFromBase64;
 use Tmconsulting\Uniteller\Request\RequestManager;
-use Tmconsulting\Uniteller\Response\LegacyResponseParserFactory;
+use Tmconsulting\Uniteller\Response\OrderResponseParserFactory;
 use Tmconsulting\Uniteller\Results\FiscalResultsBuilder;
 use Tmconsulting\Uniteller\Results\ResultsBuilder;
 use Tmconsulting\Uniteller\Signature\Signature;
@@ -62,7 +62,7 @@ class Container implements ContainerInterface, DebugAwareInterface
         $defaults = [
             CancelResultParser::class          => CancelResultParser::class,
             FiscalConfirmResultParser::class   => FiscalConfirmResultParser::class,
-            LegacyResponseParserFactory::class => LegacyResponseParserFactory::class,
+            OrderResponseParserFactory::class  => OrderResponseParserFactory::class,
             Callback::class                    => Callback::class,
             CancelBuilder::class               => CancelBuilder::class,
             FiscalCancelBuilder::class         => FiscalCancelBuilder::class,
@@ -200,7 +200,7 @@ class Container implements ContainerInterface, DebugAwareInterface
         if (in_array($class, [
             CancelResultParser::class,
             FiscalConfirmResultParser::class,
-            LegacyResponseParserFactory::class,
+            OrderResponseParserFactory::class,
         ], true)) {
             $args[] = $this->get(ParserReceiptFromBase64::class);
         }

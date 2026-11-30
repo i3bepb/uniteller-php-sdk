@@ -21,7 +21,7 @@ use Tmconsulting\Uniteller\Request\ApiEndpoints;
 use Tmconsulting\Uniteller\Request\Format;
 use Tmconsulting\Uniteller\Request\ParserInterface;
 use Tmconsulting\Uniteller\Request\RequestManager;
-use Tmconsulting\Uniteller\Response\LegacyResponseParserFactory;
+use Tmconsulting\Uniteller\Response\OrderResponseParserFactory;
 use Tmconsulting\Uniteller\Support\ExceptionContext;
 
 /**
@@ -194,7 +194,7 @@ class ConfirmBuilder extends BaseBuilder implements BuilderInterface, ContainerA
 
         try {
             $response = $requestManager->executeRequest($this);
-            $parser = $this->container->get(LegacyResponseParserFactory::class)->create($this->getResponseFormat());
+            $parser = $this->container->get(OrderResponseParserFactory::class)->create($this->getResponseFormat());
             $result = $parser->parse($response);
         } catch (\Throwable $e) {
             $this->logger->error(
