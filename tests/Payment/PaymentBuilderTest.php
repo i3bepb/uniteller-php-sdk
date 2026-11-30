@@ -658,7 +658,7 @@ class PaymentBuilderTest extends TestCase
         $this->assertEquals(ApiEndpoints::PAYMENT, $this->builder->getEndpoint());
     }
 
-    public function testGenerateUrl()
+    public function testProcessBuildsPaymentFormUrl()
     {
         $this->builder->setShopId('shop')
             ->setOrderId('123')
@@ -667,7 +667,7 @@ class PaymentBuilderTest extends TestCase
             ->setUrlReturnOk('https://ok.url')
             ->setUrlReturnNo('https://no.url');
 
-        $uri = $this->builder->generateUrl();
+        $uri = $this->builder->process();
         $this->assertInstanceOf(PaymentLink::class, $uri);
         $this->assertEquals(ApiEndpoints::PAYMENT . '?Shop_IDP=shop&Order_IDP=123&Subtotal_P=100&URL_RETURN_OK=https%3A%2F%2Fok.url&URL_RETURN_NO=https%3A%2F%2Fno.url&Signature=mocked_signature', $uri->getUrl());
     }

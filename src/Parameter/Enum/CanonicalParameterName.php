@@ -128,6 +128,10 @@ final class CanonicalParameterName
      */
     const PAYMENT_TYPE_LIMITS = 'PaymentTypeLimits';
 
+    const PAYMENT_TYPE = 'PaymentType';
+
+    const TOKEN_ID = 'TokenId';
+
     /**
      * Срок жизни заказа оплаты в электронной платёжной системе в часах. Допустимое значение: от 1 до 1080.
      */

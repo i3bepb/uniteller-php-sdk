@@ -134,14 +134,9 @@ class RequestManager implements LoggingAwareInterface
      */
     public function executeRequest(BuilderInterface $builder): DecodedResponse
     {
-        return $this->executePost($builder->getEndpoint(), $builder->toArray(), $builder->getResponseFormat());
-    }
-
-    /**
-     * Отправляет параметры формы и декодирует ответ настроенным парсером.
-     */
-    public function executePost(string $url, array $data, string $expectedFormat): DecodedResponse
-    {
+        $url = $builder->getEndpoint();
+        $data = $builder->toArray();
+        $expectedFormat = $builder->getResponseFormat();
         $requestId = $this->generateRequestId();
 
         $body = http_build_query($data);

@@ -20,7 +20,7 @@ $httpFactory = new \GuzzleHttp\Psr7\HttpFactory();
 $uniteller = (new Uniteller())
     ->withLogger(new \ShowInBrowserLogger())
     ->withHttpTransport(new \GuzzleHttp\Client(['timeout' => 10]), $httpFactory, $httpFactory);
-$builder = $uniteller->sbpFiscalPayment();
+$builder = $uniteller->sbpFiscalPaymentRegistration();
 
 /**
  * Данные для чека

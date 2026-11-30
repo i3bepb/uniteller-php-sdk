@@ -9,7 +9,7 @@ $httpFactory = new \GuzzleHttp\Psr7\HttpFactory();
 $uniteller = (new Uniteller())
     ->withLogger(new \ShowInBrowserLogger())
     ->withHttpTransport(new \GuzzleHttp\Client(['timeout' => 10]), $httpFactory, $httpFactory);
-$builderRecurrentStart = $uniteller->recurrentStartPayment();
+$builderRecurrentStart = $uniteller->recurrentStartPaymentRegistration();
 
 /**
  * Стартовый платеж для рекуррентных платежей

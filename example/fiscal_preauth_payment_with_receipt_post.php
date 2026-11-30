@@ -18,7 +18,7 @@ $uniteller = (new Uniteller())
         $httpFactory,
         $httpFactory
     );
-$builder = $uniteller->fiscalPreAuthPaymentWithAdvanceReceipt();
+$builder = $uniteller->fiscalPreAuthPaymentRegistration();
 
 $builder->setShopId($shopId)
     ->setPassword($password)

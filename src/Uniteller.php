@@ -14,6 +14,7 @@ use Tmconsulting\Uniteller\Confirm\FiscalConfirmBuilder;
 use Tmconsulting\Uniteller\Dependency\Container;
 use Tmconsulting\Uniteller\Parameter\Enum\PaymentType;
 use Tmconsulting\Uniteller\Payment\PaymentBuilder;
+use Tmconsulting\Uniteller\Payment\PaymentRegistrationBuilder;
 use Tmconsulting\Uniteller\Recurrent\RecurrentBuilder;
 use Tmconsulting\Uniteller\Request\ApiEndpoints;
 use Tmconsulting\Uniteller\Results\FiscalResultsBuilder;
@@ -406,6 +407,62 @@ class Uniteller
             ->setPaymentType(PaymentType::SBP_B2B);
 
         return $builder;
+    }
+
+    /**
+     * Регистрация обычного платежа для получения платёжной ссылки через POST API.
+     */
+    public function paymentRegistration(): PaymentRegistrationBuilder
+    {
+        return $this->container->get(PaymentRegistrationBuilder::class);
+    }
+
+    public function preAuthPaymentRegistration(): PaymentRegistrationBuilder
+    {
+        return $this->paymentRegistration()->setPreAuth(true);
+    }
+
+    public function fiscalPaymentRegistration(): PaymentRegistrationBuilder
+    {
+        return $this->paymentRegistration()->setEndpoint(ApiEndpoints::FISCAL_PAYMENT_REGISTER);
+    }
+
+    /**
+     * Регистрация фискальной преавторизации. POST API использует единый режим Preauth.
+     */
+    public function fiscalPreAuthPaymentRegistration(): PaymentRegistrationBuilder
+    {
+        return $this->fiscalPaymentRegistration()->setPreAuth(true);
+    }
+
+    public function recurrentStartPaymentRegistration(): PaymentRegistrationBuilder
+    {
+        return $this->paymentRegistration()->setIsRecurrentStart(true);
+    }
+
+    public function recurrentStartFiscalPaymentRegistration(): PaymentRegistrationBuilder
+    {
+        return $this->fiscalPaymentRegistration()->setIsRecurrentStart(true);
+    }
+
+    public function sbpPaymentRegistration(): PaymentRegistrationBuilder
+    {
+        return $this->paymentRegistration()->setPaymentType(PaymentType::SBP);
+    }
+
+    public function sbpFiscalPaymentRegistration(): PaymentRegistrationBuilder
+    {
+        return $this->fiscalPaymentRegistration()->setPaymentType(PaymentType::SBP);
+    }
+
+    public function sbpB2bPaymentRegistration(): PaymentRegistrationBuilder
+    {
+        return $this->paymentRegistration()->setPaymentType(PaymentType::SBP_B2B);
+    }
+
+    public function sbpFiscalB2bPaymentRegistration(): PaymentRegistrationBuilder
+    {
+        return $this->fiscalPaymentRegistration()->setPaymentType(PaymentType::SBP_B2B);
     }
 
     /**

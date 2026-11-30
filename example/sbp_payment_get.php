@@ -32,7 +32,7 @@ $builder->setShopId($shopId)
     ->setUrlReturnNo('https://google.com/?q=failure')
     ->setEmail($email);
 
-$uriFast = $builder->generateUrl()->getUrl();
+$uriFast = $builder->process()->getUrl();
 
 echo <<< HTML
     <h2>Оплата СБП</h2>

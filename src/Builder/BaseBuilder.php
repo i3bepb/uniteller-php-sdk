@@ -16,7 +16,7 @@ use Tmconsulting\Uniteller\Signature\Signature;
 /**
  * Основа всех сценариев (кейсов) в API Uniteller.
  */
-abstract class BaseBuilder implements BuilderInterface, LoggingAwareInterface, DebugAwareInterface
+abstract class BaseBuilder implements LoggingAwareInterface, DebugAwareInterface
 {
     use LoggingAwareTrait;
     use DebugAwareTrait;
@@ -70,10 +70,7 @@ abstract class BaseBuilder implements BuilderInterface, LoggingAwareInterface, D
     /**
      * @return string
      */
-    public function getEndpoint(): string
-    {
-        return $this->endpoint;
-    }
+    abstract public function getEndpoint(): string;
 
     /**
      * @return void

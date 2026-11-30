@@ -18,7 +18,7 @@ $uniteller = (new Uniteller())
         new \GuzzleHttp\Psr7\HttpFactory(),
         new \GuzzleHttp\Psr7\HttpFactory()
     );
-$builder = $uniteller->fiscalPreAuthPayment();
+$builder = $uniteller->fiscalPreAuthPaymentRegistration();
 
 $builder->setShopId($shopId)
     ->setPassword($password)

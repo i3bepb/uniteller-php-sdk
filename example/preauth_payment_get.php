@@ -19,7 +19,7 @@ $builder->setShopId($shopId)
     ->setUrlReturnNo('https://google.com/?q=failure')
     ->setEmail($email);
 
-$uri = $builder->generateUrl()->getUrl();
+$uri = $builder->process()->getUrl();
 
 echo <<< HTML
     <p>Оплата с преавторизацией</p>

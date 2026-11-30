@@ -9,6 +9,7 @@ use Psr\Http\Message\StreamFactoryInterface;
 use Psr\Log\LoggerAwareInterface;
 use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
+use Tmconsulting\Uniteller\Builder\BaseBuilder;
 use Tmconsulting\Uniteller\Builder\BuilderInterface;
 use Tmconsulting\Uniteller\Callback\Callback;
 use Tmconsulting\Uniteller\Cancel\CancelBuilder;
@@ -18,6 +19,7 @@ use Tmconsulting\Uniteller\Confirm\ConfirmBuilder;
 use Tmconsulting\Uniteller\Confirm\FiscalConfirmBuilder;
 use Tmconsulting\Uniteller\Confirm\FiscalConfirmResultParser;
 use Tmconsulting\Uniteller\Payment\PaymentBuilder;
+use Tmconsulting\Uniteller\Payment\PaymentRegistrationBuilder;
 use Tmconsulting\Uniteller\Recurrent\RecurrentBuilder;
 use Tmconsulting\Uniteller\Request\ParserCsv;
 use Tmconsulting\Uniteller\Request\ParserInterface;
@@ -70,6 +72,7 @@ class Container implements ContainerInterface, DebugAwareInterface
             ParserInterface::class             => ParserCsv::class,
             ParserReceiptFromBase64::class     => ParserReceiptFromBase64::class,
             PaymentBuilder::class              => PaymentBuilder::class,
+            PaymentRegistrationBuilder::class  => PaymentRegistrationBuilder::class,
             FiscalConfirmBuilder::class        => FiscalConfirmBuilder::class,
             RecurrentBuilder::class            => RecurrentBuilder::class,
             RequestManager::class              => RequestManager::class,
@@ -182,12 +185,10 @@ class Container implements ContainerInterface, DebugAwareInterface
      */
     protected function build(string $class): object
     {
-        $interfaces = class_implements($class);
-        if ($interfaces === false) {
-            $interfaces = [];
-        }
         $args = [];
-        if (isset($interfaces[BuilderInterface::class]) || $class === Callback::class) {
+        if (is_subclass_of($class, BaseBuilder::class)
+            || is_a($class, BuilderInterface::class, true)
+            || $class === Callback::class) {
             $args[] = $this->get(Signature::class);
         }
         if ($class === RequestManager::class) {
@@ -249,6 +250,7 @@ class Container implements ContainerInterface, DebugAwareInterface
             FiscalCancelBuilder::class,
             ConfirmBuilder::class,
             PaymentBuilder::class,
+            PaymentRegistrationBuilder::class,
             FiscalConfirmBuilder::class,
             RecurrentBuilder::class,
             ResultsBuilder::class,

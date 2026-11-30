@@ -9,7 +9,7 @@ $httpFactory = new \GuzzleHttp\Psr7\HttpFactory();
 $uniteller = (new Uniteller())
     ->withLogger(new \ShowInBrowserLogger())
     ->withHttpTransport(new \GuzzleHttp\Client(['timeout' => 10]), $httpFactory, $httpFactory);
-$builder = $uniteller->preAuthPayment();
+$builder = $uniteller->preAuthPaymentRegistration();
 
 /**
  * Оплата с преавторизацией

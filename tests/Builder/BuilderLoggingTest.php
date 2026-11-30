@@ -42,6 +42,7 @@ class BuilderLoggingTest extends ResponseTestCase
         if ($class === PaymentBuilder::class) {
             $logger->expects($this->once())->method('info')->willReturnCallback(
                 function ($message, array $context) use (&$messages) {
+                    $this->assertSame('PAYMENT', $context['uniteller']['endpoint']);
                     $messages[] = $message . PHP_EOL . print_r($context['uniteller'], true);
                 }
             );
@@ -79,7 +80,7 @@ class BuilderLoggingTest extends ResponseTestCase
         $expectedParameters = $builder->toArray();
         $messages = [];
 
-        $result = $builder instanceof PaymentBuilder ? $builder->generateUrl() : $builder->process();
+        $result = $builder->process();
 
         $log = implode(PHP_EOL, $messages);
         $events = [

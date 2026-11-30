@@ -3,7 +3,7 @@
 namespace Tmconsulting\Uniteller\Builder;
 
 /**
- * Обертка над параметрами запроса.
+ * Обертка над параметрами запроса API.
  */
 interface BuilderInterface
 {
@@ -17,11 +17,15 @@ interface BuilderInterface
     public function toArray(): array;
 
     /**
+     * Возвращает URL точки входа API
+     *
      * @return string
      */
     public function getEndpoint(): string;
 
     /**
+     * Возвращает формат ответа.
+     *
      * @return string Формат ответа.
      */
     public function getResponseFormat(): string;

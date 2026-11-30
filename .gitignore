@@ -3,4 +3,4 @@ vendor/
 /index.php
 example/credentials.php
 .phpunit.result.cache
-docs/**/*.pdf
+docs/

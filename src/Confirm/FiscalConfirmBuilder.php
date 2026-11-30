@@ -3,6 +3,7 @@
 namespace Tmconsulting\Uniteller\Confirm;
 
 use Tmconsulting\Uniteller\Builder\BaseBuilder;
+use Tmconsulting\Uniteller\Builder\BuilderInterface;
 use Tmconsulting\Uniteller\Dependency\ContainerAwareInterface;
 use Tmconsulting\Uniteller\Dependency\ContainerAwareTrait;
 use Tmconsulting\Uniteller\Exception\InvalidResponseException;
@@ -44,7 +45,7 @@ use Tmconsulting\Uniteller\Support\ExceptionContext;
  * @method bool|null getReceipt()
  * @method bool hasReceipt()
  */
-class FiscalConfirmBuilder extends BaseBuilder implements ContainerAwareInterface
+class FiscalConfirmBuilder extends BaseBuilder implements BuilderInterface, ContainerAwareInterface
 {
     use ContainerAwareTrait;
 

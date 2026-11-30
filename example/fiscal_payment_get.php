@@ -61,7 +61,7 @@ $builderWithReceipt->setShopId($shopId)
     ->setCallbackFields(CallbackFields::toArray())
     ->setEmail($email);
 
-$uriWithReceipt = $builderWithReceipt->generateUrl()->getUrl();
+$uriWithReceipt = $builderWithReceipt->process()->getUrl();
 
 echo <<< HTML
     <h2>Оплата с фискализацией</h2>

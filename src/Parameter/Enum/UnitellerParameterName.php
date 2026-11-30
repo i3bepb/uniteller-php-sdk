@@ -29,7 +29,7 @@ final class UnitellerParameterName
     const SHOPID = 'ShopID';
 
     /**
-     * Идентификатор точки продажи в системе Uniteller. Используется в запросе отмены платежа с чеком.
+     * Идентификатор точки продажи в запросах отмены платежа с чеком и регистрации платежа.
      */
     const UPID = 'UPID';
 
@@ -40,7 +40,7 @@ final class UnitellerParameterName
     const ORDER_IDP = 'Order_IDP';
 
     /**
-     * Тоже идентификатор заказа в системе Merchant, используется в других запросах, например запрос на отмену.
+     * Идентификатор заказа в системе Merchant в запросах отмены и регистрации платежа.
      */
     const ORDER_ID = 'OrderID';
 
@@ -108,6 +108,16 @@ final class UnitellerParameterName
     const ORDER_LIFETIME = 'OrderLifetime';
 
     /**
+     * Время жизни заказа при регистрации платежа в формате HHH:MM.
+     */
+    const REGISTRATION_ORDER_LIFETIME = 'OrderLifeTime';
+
+    /**
+     * Дата и время регистрации платежа по московскому времени.
+     */
+    const CURRENT_DATE = 'CurrentDate';
+
+    /**
      * Идентификатор Покупателя, используемый некоторыми интернет-магазинами (до 64 символов).
      */
     const CUSTOMER_IDP = 'Customer_IDP';
@@ -163,6 +173,16 @@ final class UnitellerParameterName
      * @see \Tmconsulting\Uniteller\Parameter\Enum\PaymentType
      */
     const PAYMENT_TYPE_LIMITS = 'PaymentTypeLimits';
+
+    /**
+     * Тип оплаты. В билдере регистрации используется для формирования PaymentTypeLimits.
+     */
+    const PAYMENT_TYPE = 'PaymentType';
+
+    /**
+     * Идентификатор привязанного счёта СБП.
+     */
+    const TOKEN_IDP = 'Token_IDP';
 
     /**
      * Срок жизни заказа оплаты в электронной платёжной системе в часах. Допустимое значение: от 1 до 1080.

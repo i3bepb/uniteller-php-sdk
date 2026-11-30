@@ -359,6 +359,7 @@ class LoggingTest extends TestCase
             $this->assertSame(['uniteller'], array_keys($logger->records[0]['context']));
             $this->assertSame(['uniteller'], array_keys($logger->records[1]['context']));
             $this->assertSame('uniteller.http.request_sending', $logger->records[0]['message']);
+            $this->assertSame('RESULTS', $logger->records[0]['context']['uniteller']['endpoint']);
             $this->assertSame('uniteller.http.response_received', $logger->records[1]['message']);
             $this->assertSame('[REDACTED]', $logger->records[0]['context']['uniteller']['parameters']['Password']);
             $this->assertSame(['Content-Type' => 'application/x-www-form-urlencoded'], $logger->records[0]['context']['uniteller']['headers']);

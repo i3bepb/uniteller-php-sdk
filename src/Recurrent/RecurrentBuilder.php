@@ -3,6 +3,7 @@
 namespace Tmconsulting\Uniteller\Recurrent;
 
 use Tmconsulting\Uniteller\Builder\BaseBuilder;
+use Tmconsulting\Uniteller\Builder\BuilderInterface;
 use Tmconsulting\Uniteller\Dependency\ContainerAwareInterface;
 use Tmconsulting\Uniteller\Dependency\ContainerAwareTrait;
 use Tmconsulting\Uniteller\Exception\Parameter\RequiredParameterException;
@@ -59,7 +60,7 @@ use Tmconsulting\Uniteller\Support\ExceptionContext;
  * @method string|null getCallbackFormat()
  * @method bool hasCallbackFormat()
  */
-class RecurrentBuilder extends BaseBuilder implements ContainerAwareInterface
+class RecurrentBuilder extends BaseBuilder implements BuilderInterface, ContainerAwareInterface
 {
     use ContainerAwareTrait;
 

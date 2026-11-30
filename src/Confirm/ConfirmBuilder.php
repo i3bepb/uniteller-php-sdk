@@ -3,6 +3,7 @@
 namespace Tmconsulting\Uniteller\Confirm;
 
 use Tmconsulting\Uniteller\Builder\BaseBuilder;
+use Tmconsulting\Uniteller\Builder\BuilderInterface;
 use Tmconsulting\Uniteller\Dependency\ContainerAwareInterface;
 use Tmconsulting\Uniteller\Dependency\ContainerAwareTrait;
 use Tmconsulting\Uniteller\Exception\Parameter\RequiredParameterException;
@@ -62,7 +63,7 @@ use Tmconsulting\Uniteller\Support\ExceptionContext;
  * @method string|null getSFields()
  * @method bool hasSFields()
  */
-class ConfirmBuilder extends BaseBuilder implements ContainerAwareInterface
+class ConfirmBuilder extends BaseBuilder implements BuilderInterface, ContainerAwareInterface
 {
     use ContainerAwareTrait;
 

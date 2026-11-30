@@ -3,6 +3,7 @@
 namespace Tmconsulting\Uniteller\Cancel;
 
 use Tmconsulting\Uniteller\Builder\BaseBuilder;
+use Tmconsulting\Uniteller\Builder\BuilderInterface;
 use Tmconsulting\Uniteller\Dependency\ContainerAwareInterface;
 use Tmconsulting\Uniteller\Dependency\ContainerAwareTrait;
 use Tmconsulting\Uniteller\Exception\Parameter\NotValidParameterException;
@@ -72,7 +73,7 @@ use Tmconsulting\Uniteller\Support\ExceptionContext;
  * @method string|null getSFields()
  * @method bool hasSFields()
  */
-class CancelBuilder extends BaseBuilder implements ContainerAwareInterface
+class CancelBuilder extends BaseBuilder implements BuilderInterface, ContainerAwareInterface
 {
     use ContainerAwareTrait;
 

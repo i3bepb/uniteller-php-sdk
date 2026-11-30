@@ -3,6 +3,7 @@
 namespace Tmconsulting\Uniteller\Results;
 
 use Tmconsulting\Uniteller\Builder\BaseBuilder;
+use Tmconsulting\Uniteller\Builder\BuilderInterface;
 use Tmconsulting\Uniteller\Dependency\ContainerAwareInterface;
 use Tmconsulting\Uniteller\Dependency\ContainerAwareTrait;
 use Tmconsulting\Uniteller\Exception\Parameter\RequiredParameterException;
@@ -173,7 +174,7 @@ use Tmconsulting\Uniteller\Support\ExceptionContext;
  * @method string|null getSFields()
  * @method bool hasSFields()
  */
-class ResultsBuilder extends BaseBuilder implements ContainerAwareInterface
+class ResultsBuilder extends BaseBuilder implements BuilderInterface, ContainerAwareInterface
 {
     use ContainerAwareTrait;
 

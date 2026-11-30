@@ -33,7 +33,7 @@ $builder->setShopId($shopId)
     ->setEmail($email);
 
 
-$uri = $builder->generateUrl()->getUrl();
+$uri = $builder->process()->getUrl();
 
 echo <<< HTML
     <h2>Простая оплата</h2>
