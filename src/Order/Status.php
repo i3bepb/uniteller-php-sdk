@@ -60,6 +60,10 @@ class Status
      */
     public static function resolve($value)
     {
+        if ($value === null) {
+            return null;
+        }
+
         switch (strtolower($value)) {
             case self::AUTHORIZED:
                 return self::AUTHORIZED;

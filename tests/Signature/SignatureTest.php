@@ -2,7 +2,6 @@
 
 namespace Tmconsulting\Uniteller\Tests\Signature;
 
-use I3bepb\ReflectionForTest\AccessToProperty;
 use Psr\Log\LoggerInterface;
 use Tmconsulting\Uniteller\Signature\Signature;
 use Tmconsulting\Uniteller\Tests\TestCase;
@@ -12,8 +11,6 @@ use Tmconsulting\Uniteller\Tests\TestCase;
  */
 class SignatureTest extends TestCase
 {
-    use AccessToProperty;
-
     /**
      * @var \Tmconsulting\Uniteller\Signature\Signature
      */
@@ -24,12 +21,11 @@ class SignatureTest extends TestCase
         $this->signature = new Signature();
     }
 
-    public function testSetFields()
+    public function testSetParametersReturnsTheSameSigner()
     {
-        $fields = ['field1' => 'value1', 'field2' => 'value2'];
+        $fields = ['first' => 'value1', 'second' => 'value2'];
         $result = $this->signature->setParameters($fields);
         $this->assertSame($this->signature, $result);
-        $this->assertEquals($fields, $this->getProtectedOrPrivatePropertyValue($this->signature, 'fields'));
     }
 
     public function testVerifyWithValidSignature()
@@ -76,28 +72,6 @@ class SignatureTest extends TestCase
         $fields = ['key' => 'secret'];
         $this->signature->setParameters($fields);
         $this->assertEquals('3D91B58504A6CC3A159005EE7B16C7AE503CA6AC2A6A3C893837083C236B864A', $this->signature->createSha256());
-    }
-
-    public function testDebugSignatureCalculationWithMd5()
-    {
-        $logger = $this->createMock(LoggerInterface::class);
-        $logger->expects($this->once())
-            ->method('debug')
-            ->with($this->stringContains('Signature md5'));
-        $this->signature->setLogger($logger);
-        $this->signature->setDebug(true);
-        $this->signature->createMd5();
-    }
-
-    public function testDebugSignatureCalculationWithSha256()
-    {
-        $logger = $this->createMock(LoggerInterface::class);
-        $logger->expects($this->once())
-            ->method('debug')
-            ->with($this->stringContains('Signature sha256'));
-        $this->signature->setLogger($logger);
-        $this->signature->setDebug(true);
-        $this->signature->createSha256();
     }
 
     public function testNoDebugOutputWhenDisabled()

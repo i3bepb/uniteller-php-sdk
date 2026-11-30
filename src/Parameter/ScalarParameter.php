@@ -57,8 +57,8 @@ class ScalarParameter extends BaseParameter
             );
         }
         $value = (string)$value;
-        $this->assertValidTrimmedString($value, $this->unitellerName);
-        $this->assertMaxLength($value, $this->unitellerName, $this->max);
-        $this->assertForbiddenChars($value, $this->unitellerName);
+        $this->assertValidTrimmedString($this->unitellerName, $value);
+        $this->assertMaxLength($this->unitellerName, $value, $this->max);
+        $this->assertForbiddenChars($this->unitellerName, $value);
     }
 }

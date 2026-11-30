@@ -34,7 +34,7 @@ class ReceiptTest extends TestCase
             'taxmode'  => 1,
             'lines'    => [['name' => 'name1']],
             'payments' => [['kind' => 2]],
-            'total'    => 100.0,
+            'total'    => '100',
         ];
 
         $this->assertJsonStringEqualsJsonString(json_encode($expected), $receipt->toJson());
@@ -53,11 +53,14 @@ class ReceiptTest extends TestCase
             2,
             [$item],
             [$payment],
-            200.50,
+            '200.50',
             'email@example.com',
             $optional,
             $customer,
             $cashier,
+            null,
+            null,
+            null,
             $params
         );
 
@@ -66,7 +69,7 @@ class ReceiptTest extends TestCase
         $this->assertSame(2, $data['taxmode']);
         $this->assertSame([$item], $data['lines']);
         $this->assertSame([$payment], $data['payments']);
-        $this->assertSame(200.5, $data['total']);
+        $this->assertSame('200.50', $data['total']);
         $this->assertSame($optional, $data['optional']);
         $this->assertSame($customer, $data['customer']);
         $this->assertSame($cashier, $data['cashier']);
@@ -90,10 +93,6 @@ class ReceiptTest extends TestCase
 
         $base64 = $receipt->toBase64();
 
-        $this->assertNotEmpty($base64);
-        $this->assertEquals(
-            base64_decode($base64),
-            $receipt->toJson()
-        );
+        $this->assertSame($receipt->toJson(), base64_decode($base64, true));
     }
 }

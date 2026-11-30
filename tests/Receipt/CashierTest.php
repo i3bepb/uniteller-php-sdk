@@ -12,10 +12,10 @@ class CashierTest extends TestCase
 {
     public function testJsonSerializeWithNameAndInn()
     {
-        $cashier = new Cashier('Иванов Иван Иванович', 1234567890);
+        $cashier = new Cashier('Иванов Иван Иванович', '0123456789');
         $expected = [
             'name' => 'Иванов Иван Иванович',
-            'inn' => 1234567890,
+            'inn' => '0123456789',
         ];
         $this->assertSame($expected, $cashier->jsonSerialize());
         $this->assertJsonStringEqualsJsonString(json_encode($expected), json_encode($cashier));
@@ -26,17 +26,15 @@ class CashierTest extends TestCase
         $cashier = new Cashier('Иванов Иван Иванович');
         $expected = [
             'name' => 'Иванов Иван Иванович',
-            'inn' => 0, // Инн будет 0, так как не был передан
         ];
         $this->assertSame($expected, $cashier->jsonSerialize());
     }
 
     public function testJsonSerializeWithOnlyInn()
     {
-        $cashier = new Cashier(null, 1234567890);
+        $cashier = new Cashier(null, '0123456789');
         $expected = [
-            'name' => null,
-            'inn' => 1234567890,
+            'inn' => '0123456789',
         ];
         $this->assertSame($expected, $cashier->jsonSerialize());
     }
@@ -44,10 +42,6 @@ class CashierTest extends TestCase
     public function testJsonSerializeWithNullValues()
     {
         $cashier = new Cashier();
-        $expected = [
-            'name' => null,
-            'inn' => 0, // Инн будет 0, так как не был передан
-        ];
-        $this->assertSame($expected, $cashier->jsonSerialize());
+        $this->assertSame([], $cashier->jsonSerialize());
     }
 }

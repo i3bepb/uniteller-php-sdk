@@ -25,31 +25,28 @@ class RecurrentBuilderTest extends TestCase
 
     protected function setUp(): void
     {
-        $signatureCreator = $this->createMock(Signature::class);
-        $signatureCreator->method('setParameters')->willReturnSelf();
-        $signatureCreator->method('createMd5')->willReturn('mocked_signature');
-        $this->builder = new RecurrentBuilder($signatureCreator);
+        $this->builder = new RecurrentBuilder(new Signature());
     }
 
-    public static function dataProviderGetOrderIdp(): array
+    public static function dataProviderGetOrderId(): array
     {
         return [
             ['my101', 'my101'],
-            [101, '101'],
+            [101, 101],
             ['53c0714c-b036-408c-aeb6-58eb50f71098', '53c0714c-b036-408c-aeb6-58eb50f71098'],
         ];
     }
 
     /**
-     * @dataProvider dataProviderGetOrderIdp
+     * @dataProvider dataProviderGetOrderId
      *
      * @throws \Tmconsulting\Uniteller\Exception\Parameter\RequiredParameterException
      * @throws \Tmconsulting\Uniteller\Exception\Parameter\NotValidParameterException
      */
-    public function testGetOrderIdp($set, string $get)
+    public function testGetOrderId($set, $get)
     {
         $this->builder->setOrderId($set);
-        $this->assertEquals($get, $this->builder->getOrderId());
+        $this->assertSame($get, $this->builder->getOrderId());
     }
 
     /**
@@ -61,68 +58,68 @@ class RecurrentBuilderTest extends TestCase
         $this->builder->setOrderId(str_repeat('a', 128));
     }
 
-    public static function dataProviderGetSubtotalP(): array
+    public static function dataProviderGetSubtotal(): array
     {
         return [
             [10000, 10000],
-            ['10000.05', 10000.05],
-            [10000.05, 10000.05],
+            ['10000.05', '10000.05'],
         ];
     }
 
     /**
-     * @dataProvider dataProviderGetSubtotalP
+     * @dataProvider dataProviderGetSubtotal
      *
      * @throws \Tmconsulting\Uniteller\Exception\Parameter\RequiredParameterException
      */
-    public function testGetSubtotalP($set, float $get)
+    public function testGetSubtotal($set, $get)
     {
-        $this->builder->setSubtotalP($set);
-        $this->assertIsFloat($this->builder->getSubtotalP());
-        $this->assertEquals($get, $this->builder->getSubtotalP());
+        $this->builder->setSubtotal($set);
+        $this->assertSame($get, $this->builder->getSubtotal());
     }
 
     /**
      * @throws \Tmconsulting\Uniteller\Exception\Parameter\RequiredParameterException
      */
-    public function testSetSubtotalPThrowsExceptionForInvalidSubtotalP()
+    public function testPreparingRequestRequiresSubtotal()
     {
+        $this->builder->setShopId('shop')->setOrderId('order')->setParentOrderId('parent');
         $this->expectException(RequiredParameterException::class);
-        $this->builder->getSubtotalP();
+        $this->expectExceptionMessage('Subtotal_P');
+        $this->builder->toArray();
     }
 
-    public function testSetParentOrderIdp()
+    public function testSetParentOrderId()
     {
-        $parentOrderIdp = 'parent123';
-        $this->builder->setParentOrderIdp($parentOrderIdp);
-        $this->assertEquals($parentOrderIdp, $this->builder->getParentOrderIdp());
+        $parentOrderId = 'parent123';
+        $this->builder->setParentOrderId($parentOrderId);
+        $this->assertSame($parentOrderId, $this->builder->getParentOrderId());
     }
 
-    public function testSetParentShopIdp()
+    public function testSetParentShopId()
     {
-        $parentShopIdp = 'shop123';
-        $this->builder->setParentShopIdp($parentShopIdp);
-        $this->assertEquals($parentShopIdp, $this->builder->getParentShopIdp());
+        $parentShopId = 'shop123';
+        $this->builder->setParentShopId($parentShopId);
+        $this->assertSame($parentShopId, $this->builder->getParentShopId());
     }
 
-    public function testSetCustomerIdp()
+    public function testSetCustomerId()
     {
         $customerIdp = 'customer123';
-        $this->builder->setCustomerIdp($customerIdp);
-        $this->assertEquals($customerIdp, $this->builder->getCustomerIdp());
+        $this->builder->setCustomerId($customerIdp);
+        $this->assertSame($customerIdp, $this->builder->getCustomerId());
     }
 
-    public function testSetCustomerIdpThrowsExceptionForTooLong()
+    public function testSetCustomerIdThrowsExceptionForTooLong()
     {
         $this->expectException(NotValidParameterException::class);
-        $this->builder->setCustomerIdp(str_repeat('a', 65));
+        $this->builder->setCustomerId(str_repeat('a', 65));
     }
 
     public function testSetCallbackFormat()
     {
         $callbackFormat = 'json';
         $this->builder->setCallbackFormat($callbackFormat);
-        $this->assertEquals($callbackFormat, $this->builder->getCallbackFormat());
+        $this->assertSame($callbackFormat, $this->builder->getCallbackFormat());
     }
 
     public function testGetSignature()
@@ -130,16 +127,16 @@ class RecurrentBuilderTest extends TestCase
         $this->builder->setShopId('shop')
             ->setPassword('secret')
             ->setOrderId('12345')
-            ->setSubtotalP(100.50)
-            ->setParentOrderIdp('parent123')
-            ->setParentShopIdp('shop123')
-            ->setCustomerIdp('customer123')
+            ->setSubtotal('100.50')
+            ->setParentOrderId('parent123')
+            ->setParentShopId('shop123')
+            ->setCustomerId('customer123')
             ->setCallbackFormat('json');
 
-        $signature = $this->builder->getSignature();
-
-        $this->assertNotEmpty($signature);
-        $this->assertEquals('mocked_signature', $signature);
+        $expected = strtoupper(md5(implode('&', array_map('md5', [
+            'shop', 'shop123', '12345', '100.50', 'parent123', 'secret',
+        ]))));
+        $this->assertSame($expected, $this->builder->getSignature());
     }
 
     public function testToArray()
@@ -147,10 +144,10 @@ class RecurrentBuilderTest extends TestCase
         $this->builder->setShopId('shop')
             ->setPassword('secret')
             ->setOrderId('12345')
-            ->setSubtotalP(100.50)
-            ->setParentOrderIdp('parent123')
-            ->setParentShopIdp('shop123')
-            ->setCustomerIdp('customer123')
+            ->setSubtotal('100.50')
+            ->setParentOrderId('parent123')
+            ->setParentShopId('shop123')
+            ->setCustomerId('customer123')
             ->setCallbackFormat('json');
 
         $result = $this->builder->toArray();
@@ -179,6 +176,6 @@ class RecurrentBuilderTest extends TestCase
 
     public function testGetRequestName()
     {
-        $this->assertEquals(ApiEndpoints::RECURRENT, $this->builder->getEndpoint());
+        $this->assertSame(ApiEndpoints::RECURRENT, $this->builder->getEndpoint());
     }
 }

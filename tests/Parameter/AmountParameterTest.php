@@ -1,30 +1,13 @@
 <?php
 
-namespace Tmconsulting\Uniteller\Tests\Parameter\Traits;
+namespace Tmconsulting\Uniteller\Tests\Parameter;
 
-use I3bepb\ReflectionForTest\AccessToMethod;
 use PHPUnit\Framework\TestCase;
 use Tmconsulting\Uniteller\Exception\Parameter\NotValidParameterException;
-use Tmconsulting\Uniteller\Parameter\Traits\AmountValidation;
+use Tmconsulting\Uniteller\Parameter\AmountParameter;
 
-class AmountValidationTest extends TestCase
+class AmountParameterTest extends TestCase
 {
-    use AccessToMethod;
-
-    /**
-     * @var object
-     */
-    private $objectWithAmountValidation;
-
-    protected function setUp(): void
-    {
-        parent::setUp();
-
-        $this->objectWithAmountValidation = new class {
-            use AmountValidation;
-        };
-    }
-
     /**
      * @return array
      */
@@ -49,15 +32,12 @@ class AmountValidationTest extends TestCase
      *
      * @return void
      */
-    public function testAssertValidAmountAcceptsValidValues($amount): void
+    public function testAcceptsValidAmountsWithoutChangingPrecision($amount): void
     {
-        $this->privateMethodWithParameters(
-            $this->objectWithAmountValidation,
-            'assertValidAmount',
-            ['Subtotal_P', $amount]
-        );
+        $parameter = new AmountParameter('Subtotal', 'Subtotal_P');
+        $parameter->setValue($amount);
 
-        $this->assertTrue(true);
+        $this->assertSame($amount, $parameter->getValue());
     }
 
     /**
@@ -83,7 +63,6 @@ class AmountValidationTest extends TestCase
             'bool true'               => [true],
             'bool false'              => [false],
             'float'                   => [10.5],
-            'null'                    => [null],
             'array'                   => [[10]],
             'object'                  => [new \stdClass()],
         ];
@@ -96,14 +75,11 @@ class AmountValidationTest extends TestCase
      *
      * @return void
      */
-    public function testAssertValidAmountThrowsExceptionForInvalidValues($amount): void
+    public function testRejectsInvalidAmounts($amount): void
     {
+        $parameter = new AmountParameter('Subtotal', 'Subtotal_P');
         $this->expectException(NotValidParameterException::class);
-
-        $this->privateMethodWithParameters(
-            $this->objectWithAmountValidation,
-            'assertValidAmount',
-            ['Subtotal_P', $amount]
-        );
+        $this->expectExceptionMessage('Invalid Subtotal_P:');
+        $parameter->setValue($amount);
     }
 }

@@ -46,7 +46,7 @@ class CancelBuilderTest extends ResponseTestCase
         $client->expects($this->once())->method('sendRequest')->willReturnCallback(function ($request) use ($body) {
             $this->assertSame('POST', $request->getMethod());
             $this->assertSame(ApiEndpoints::CANCEL, (string)$request->getUri());
-            $this->assertSame('application/xml', $request->getHeaderLine('Accept'));
+            $this->assertSame('application/x-www-form-urlencoded', $request->getHeaderLine('Content-Type'));
             parse_str((string)$request->getBody(), $parameters);
             $this->assertSame([
                 'OrderID' => 'order9',
@@ -82,7 +82,7 @@ class CancelBuilderTest extends ResponseTestCase
         $container = $this->responseContainer(
             [new Response(200, [], "OrderNumber;Status;BillNumber\norder9;canceled;000123456789")],
             function ($request) {
-                $this->assertSame('text/csv', $request->getHeaderLine('Accept'));
+                $this->assertSame('application/x-www-form-urlencoded', $request->getHeaderLine('Content-Type'));
                 $this->assertSame(ApiEndpoints::CANCEL, (string)$request->getUri());
                 parse_str((string)$request->getBody(), $parameters);
                 $this->assertSame([

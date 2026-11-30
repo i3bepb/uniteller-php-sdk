@@ -2,17 +2,13 @@
 
 namespace Tmconsulting\Uniteller\Tests\Confirm;
 
-use Psr\Log\LoggerInterface;
 use Tmconsulting\Uniteller\Confirm\ConfirmBuilder;
 use Tmconsulting\Uniteller\Dependency\Container;
 use Tmconsulting\Uniteller\Exception\Parameter\NotValidParameterException;
-use Tmconsulting\Uniteller\Exception\Parameter\RequiredParameterException;
 use Tmconsulting\Uniteller\Parameter\Enum\Currency;
 use Tmconsulting\Uniteller\Parameter\Enum\SFields;
 use Tmconsulting\Uniteller\Parameter\Enum\Language;
 use Tmconsulting\Uniteller\Parameter\Enum\UnitellerParameterName;
-use Tmconsulting\Uniteller\Request\ParserCsv;
-use Tmconsulting\Uniteller\Request\ParserInterface;
 use Tmconsulting\Uniteller\Request\RequestManager;
 use Tmconsulting\Uniteller\Signature\Signature;
 use Tmconsulting\Uniteller\Tests\TestCase;
@@ -32,10 +28,10 @@ class ConfirmBuilderTest extends TestCase
     public static function dataProviderGetBillNumber(): array
     {
         return [
-            ['100500', 100500, false],
+            ['000000100500', '000000100500', false],
             [100500, 100500, false],
-            ['', 0, true],
-            [0, 0, true],
+            ['', null, true],
+            [null, null, false],
         ];
     }
 
@@ -45,29 +41,26 @@ class ConfirmBuilderTest extends TestCase
      * @param bool $exception Должно ли сработать исключение.
      *
      * @dataProvider dataProviderGetBillNumber
-     *
-     * @covers       \Tmconsulting\Uniteller\Confirm\ConfirmBuilder::setBillNumber
-     * @covers       \Tmconsulting\Uniteller\Confirm\ConfirmBuilder::getBillNumber
      */
     public function testSetAndGetBillNumber($set, $get, bool $exception)
     {
         if ($exception) {
-            $this->expectException(RequiredParameterException::class);
-            $this->expectExceptionMessage('Parameter Billnumber empty or not set');
+            $this->expectException(NotValidParameterException::class);
+            $this->expectExceptionMessage('Invalid Billnumber:');
         }
         if ($set !== null) {
             $this->builder->setBillNumber($set);
         }
-        $this->assertEquals($get, $this->builder->getBillNumber());
+        $this->assertSame($get, $this->builder->getBillNumber());
     }
 
-    public static function dataProviderGetSubtotalP(): array
+    public static function dataProviderGetSubtotal(): array
     {
         return [
-            ['100', 100],
+            ['100', '100'],
             [100, 100],
-            [100.5, 100.5],
-            ['', 0],
+            ['100.50', '100.50'],
+            [null, null],
         ];
     }
 
@@ -75,17 +68,14 @@ class ConfirmBuilderTest extends TestCase
      * @param $set
      * @param $get
      *
-     * @dataProvider dataProviderGetSubtotalP
-     *
-     * @covers       \Tmconsulting\Uniteller\Confirm\ConfirmBuilder::setSubtotalP
-     * @covers       \Tmconsulting\Uniteller\Confirm\ConfirmBuilder::getSubtotalP
+     * @dataProvider dataProviderGetSubtotal
      */
-    public function testSetAndGetSubtotalP($set, $get)
+    public function testSetAndGetSubtotal($set, $get)
     {
         if ($set !== null) {
-            $this->builder->setSubtotalP($set);
+            $this->builder->setSubtotal($set);
         }
-        $this->assertEquals($get, $this->builder->getSubtotalP());
+        $this->assertSame($get, $this->builder->getSubtotal());
     }
 
     public static function dataProviderGetCurrency(): array
@@ -109,9 +99,6 @@ class ConfirmBuilderTest extends TestCase
      * @param bool $exception Должно ли сработать исключение.
      *
      * @dataProvider dataProviderGetCurrency
-     *
-     * @covers       \Tmconsulting\Uniteller\Confirm\ConfirmBuilder::setCurrency
-     * @covers       \Tmconsulting\Uniteller\Confirm\ConfirmBuilder::getCurrency
      */
     public function testSetAndGetCurrency($set, $get, bool $exception)
     {
@@ -121,7 +108,7 @@ class ConfirmBuilderTest extends TestCase
         if ($set !== null) {
             $this->builder->setCurrency($set);
         }
-        $this->assertEquals($get, $this->builder->getCurrency());
+        $this->assertSame($get, $this->builder->getCurrency());
     }
 
     public static function dataProviderGetLanguage(): array
@@ -136,33 +123,23 @@ class ConfirmBuilderTest extends TestCase
 
     /**
      * @dataProvider dataProviderGetLanguage
-     *
-     * @covers       \Tmconsulting\Uniteller\Confirm\ConfirmBuilder::setLanguage
-     * @covers       \Tmconsulting\Uniteller\Confirm\ConfirmBuilder::getLanguage
      */
     public function testSetAndGetLanguage($set, $get, bool $exception)
     {
         if ($exception) {
             $this->expectException(NotValidParameterException::class);
-            $this->expectExceptionMessage(
-                'Not valid parameter Language, must be one of the values: ' . implode(',', Language::toArray())
-            );
         }
         if ($set !== null) {
             $this->builder->setLanguage($set);
         }
-        $this->assertEquals($get, $this->builder->getLanguage());
+        $this->assertSame($get, $this->builder->getLanguage());
     }
 
-    /**
-     * @covers       \Tmconsulting\Uniteller\Confirm\ConfirmBuilder::setFields
-     * @covers       \Tmconsulting\Uniteller\Confirm\ConfirmBuilder::getFields
-     */
     public function testSetAndGetFields()
     {
         $fields = [SFields::ORDER_NUMBER, SFields::STATUS];
-        $this->builder->setFields($fields);
-        $this->assertEquals(implode(';', $fields), $this->builder->getFields());
+        $this->builder->setSFields($fields);
+        $this->assertEquals(implode(';', $fields), $this->builder->getSFields());
     }
 
     /**
@@ -174,7 +151,7 @@ class ConfirmBuilderTest extends TestCase
         $login = 'user';
         $shopId = 'order9';
         $password = 'password';
-        $subtotalP = 100.50;
+        $subtotalP = '100.50';
         $currency = Currency::USD;
         $language = Language::EN;
         $fields = [SFields::ORDER_NUMBER, SFields::STATUS];
@@ -184,10 +161,11 @@ class ConfirmBuilderTest extends TestCase
             ->setLogin($login)
             ->setShopId($shopId)
             ->setPassword($password)
-            ->setSubtotalP($subtotalP)
+            ->setSubtotal($subtotalP)
             ->setCurrency($currency)
             ->setLanguage($language)
-            ->setFields($fields);
+            ->setFormat('csv')
+            ->setSFields($fields);
 
         $expectedArray = [
             UnitellerParameterName::BILLNUMBER => $billNumber,

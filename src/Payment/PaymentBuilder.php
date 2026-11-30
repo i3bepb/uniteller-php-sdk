@@ -239,7 +239,7 @@ class PaymentBuilder extends BaseBuilder
         );
         // Срок жизни заказа оплаты в электронной платёжной системе в часах. Допустимое значение: от 1 до 1080.
         $this->parameters->add(
-            new IntParameter(CanonicalParameterName::BILL_LIFETIME, UnitellerParameterName::BILL_LIFETIME, 255)
+            new IntParameter(CanonicalParameterName::BILL_LIFETIME, UnitellerParameterName::BILL_LIFETIME, 1, 1080)
         );
         /**
          * Список дополнительных полей, передаваемых в уведомлении об изменении статуса заказа.

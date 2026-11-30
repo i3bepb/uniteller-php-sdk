@@ -18,7 +18,7 @@ class FiscalCancelBuilderTest extends ResponseTestCase
             [new Response(200, [], '{"Code":"00","Status":"canceled"}')],
             function ($request) {
                 $this->assertSame(ApiEndpoints::FISCAL_CANCEL, (string)$request->getUri());
-                $this->assertSame('application/json', $request->getHeaderLine('Accept'));
+                $this->assertSame('application/x-www-form-urlencoded', $request->getHeaderLine('Content-Type'));
                 parse_str((string)$request->getBody(), $parameters);
                 $this->assertSame([
                     'OrderID' => 'order9',

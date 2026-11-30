@@ -16,7 +16,7 @@ class CompanyTest extends TestCase
 
         $expected = [
             'name' => 'ООО Ромашка',
-            'inn' => 1234567890,
+            'inn' => '1234567890',
         ];
 
         $this->assertSame($expected, $company->jsonSerialize());

@@ -23,7 +23,7 @@ class PhoneParameter extends BaseParameter
                 "Invalid {$this->unitellerName}: must be string."
             );
         }
-        $this->assertValidTrimmedString($value, $this->unitellerName);
+        $this->assertValidTrimmedString($this->unitellerName, $value);
         // Формат +7XXXXXXXXXX (12 символов)
         if (!preg_match('/^\+7\d{10}$/', $value)) {
             throw new NotValidParameterException(

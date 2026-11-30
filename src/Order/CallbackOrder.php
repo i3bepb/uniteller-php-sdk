@@ -382,6 +382,7 @@ class CallbackOrder implements \JsonSerializable
         return $arr;
     }
 
+    #[\ReturnTypeWillChange]
     public function jsonSerialize()
     {
         return $this->toArray();

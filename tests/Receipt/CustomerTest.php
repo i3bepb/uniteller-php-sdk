@@ -36,7 +36,7 @@ class CustomerTest extends TestCase
             'email'       => 'customer@example.com',
             'id'          => 'merchant_id_123',
             'name'        => 'Иван Иванов',
-            'inn'         => 1234567890,
+            'inn'         => '1234567890',
             'birthday'    => '01.01.1990',
             'citizenship' => '643',
             'doccode'     => DocCode::RUSSIAN_FEDERATION_PASSPORT,

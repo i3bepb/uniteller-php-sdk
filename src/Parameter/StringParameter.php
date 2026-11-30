@@ -51,7 +51,7 @@ class StringParameter extends BaseParameter
                 "Invalid {$this->unitellerName}: must be string."
             );
         }
-        $this->assertValidTrimmedString($value, $this->unitellerName);
-        $this->assertMaxLength($value, $this->unitellerName, $this->max);
+        $this->assertValidTrimmedString($this->unitellerName, $value);
+        $this->assertMaxLength($this->unitellerName, $value, $this->max);
     }
 }

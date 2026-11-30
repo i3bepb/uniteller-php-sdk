@@ -2,107 +2,81 @@
 
 namespace Tmconsulting\Uniteller\Tests\Receipt;
 
+use Tmconsulting\Uniteller\Receipt\Enum\Kind;
+use Tmconsulting\Uniteller\Receipt\Enum\Lineattr;
+use Tmconsulting\Uniteller\Receipt\Enum\Payattr;
+use Tmconsulting\Uniteller\Receipt\Enum\Taxmode;
+use Tmconsulting\Uniteller\Receipt\Enum\TypePaymentMethod;
+use Tmconsulting\Uniteller\Receipt\Enum\Unit;
+use Tmconsulting\Uniteller\Receipt\Enum\Vat;
 use Tmconsulting\Uniteller\Receipt\Fiscal;
+use Tmconsulting\Uniteller\Receipt\Fiscal\Company;
+use Tmconsulting\Uniteller\Receipt\Fiscal\ElectronicCashRegister;
+use Tmconsulting\Uniteller\Receipt\Fiscal\FiscalDataOperator;
+use Tmconsulting\Uniteller\Receipt\Fiscal\Register;
 use Tmconsulting\Uniteller\Receipt\FiscalReceipt;
 use Tmconsulting\Uniteller\Receipt\Item;
 use Tmconsulting\Uniteller\Receipt\PaymentInfo;
 use Tmconsulting\Uniteller\Tests\TestCase;
 
-/**
- * @coversDefaultClass \Tmconsulting\Uniteller\Receipt\FiscalReceipt
- */
 class FiscalReceiptTest extends TestCase
 {
-    public function testJsonSerializeWithFiscalAndUserRequisite()
+    public function testSerializesUserRequisiteAsAnObject(): void
     {
-        $item = $this->createMock(Item::class);
-        $item->method('jsonSerialize')->willReturn(['name' => 'Товар', 'price' => 100]);
+        $requisite = ['ИНН' => '0123456789', 'КПП' => '987654321'];
+        $data = json_decode($this->receipt($requisite)->toJson(), true);
 
-        $payment = $this->createMock(PaymentInfo::class);
-        $payment->method('jsonSerialize')->willReturn(['kind' => 1, 'type' => 1, 'amount' => 100]);
-
-        $fiscal = $this->createMock(Fiscal::class);
-        $fiscal->method('jsonSerialize')->willReturn(['fn' => '123456789']);
-
-        $userRequisite = ['ИНН' => '1234567890', 'КПП' => '987654321'];
-
-        $receipt = new FiscalReceipt(
-            $fiscal,
-            1,
-            [$item],
-            [$payment],
-            100.0,
-            null,
-            null,
-            null,
-            null,
-            null,
-            $userRequisite
-        );
-
-        $data = $receipt->jsonSerialize();
-
-        $this->assertArrayHasKey('fiscal', $data);
-        $this->assertSame($fiscal, $data['fiscal']);
-
-        $this->assertArrayHasKey('userrequisite', $data);
-        $this->assertJson($data['userrequisite']);
-        $decoded = json_decode($data['userrequisite'], true);
-        $this->assertEquals('1234567890', $decoded['ИНН']);
+        $this->assertSame($requisite, $data['userrequisite']);
     }
 
-    public function testJsonSerializeWithoutUserRequisite()
+    public function testOmitsAbsentUserRequisite(): void
     {
-        $item = $this->createMock(Item::class);
-        $payment = $this->createMock(PaymentInfo::class);
-        $fiscal = $this->createMock(Fiscal::class);
-        $fiscal->method('jsonSerialize')->willReturn(['fn' => '987']);
-
-        $receipt = new FiscalReceipt(
-            $fiscal,
-            2,
-            [$item],
-            [$payment],
-            150.5
-        );
-
-        $data = $receipt->jsonSerialize();
-
-        $this->assertArrayHasKey('fiscal', $data);
-        $this->assertSame($fiscal, $data['fiscal']);
-        $this->assertArrayNotHasKey('userrequisite', $data);
+        $this->assertArrayNotHasKey('userrequisite', json_decode($this->receipt()->toJson(), true));
     }
 
-    public function testToJsonAndBase64()
+    public function testBase64ContainsTheFiscalReceiptWithExactAmounts(): void
     {
-        $item = $this->createMock(Item::class);
-        $item->method('jsonSerialize')->willReturn(['name' => 'Test item']);
+        $receipt = $this->receipt();
+        $json = base64_decode($receipt->toBase64(), true);
+        $this->assertSame($receipt->toJson(), $json);
 
-        $payment = $this->createMock(PaymentInfo::class);
-        $payment->method('jsonSerialize')->willReturn(['kind' => 1, 'type' => 2, 'amount' => 50]);
+        $data = json_decode($json, true);
+        $this->assertSame(1, $data['taxmode']);
+        $this->assertSame('50.00', $data['total']);
+        $this->assertSame('50.00', $data['lines'][0]['price']);
+        $this->assertSame('50.00', $data['payments'][0]['amount']);
+        $this->assertSame('receipt-123', $data['fiscal']['id']);
+        $this->assertSame('0123456789', $data['fiscal']['company']['inn']);
+    }
 
-        $fiscal = $this->createMock(Fiscal::class);
-        $fiscal->method('jsonSerialize')->willReturn(['fn' => 'test']);
-
-        $receipt = new FiscalReceipt(
-            $fiscal,
+    private function receipt(?array $requisite = null): FiscalReceipt
+    {
+        $fiscal = new Fiscal(
+            'receipt-123',
+            '2025-04-01T12:00:00',
             1,
-            [$item],
-            [$payment],
-            50
+            new ElectronicCashRegister('100', '200', '300'),
+            new Company('Merchant', '0123456789'),
+            new FiscalDataOperator('Operator', '9876543210', 'https://operator.test'),
+            new Register('1', '2', '3', '2025-04-01T12:00:00', '4', '2025-04-01T12:00:00', '5')
         );
 
-        $json = $receipt->toJson();
-        $this->assertJson($json);
-        $this->assertStringContainsString('"taxmode":1', $json);
-        $this->assertStringContainsString('"total":50', $json);
-        $this->assertStringContainsString('"fiscal"', $json);
-
-        $base64 = $receipt->toBase64();
-        $this->assertNotEmpty($base64);
-        $this->assertEquals(
-            base64_decode($base64),
-            $json
+        return new FiscalReceipt(
+            [],
+            $fiscal,
+            Taxmode::SIMPLIFIED_INCOME,
+            [new Item('Товар', '50.00', 1, Unit::PIECE, '50.00', Vat::NO_VAT, Payattr::FULL_PAYMENT, Lineattr::PRODUCT)],
+            [new PaymentInfo(Kind::CARD, TypePaymentMethod::WITHOUT_ADDITIONAL, '50.00')],
+            '50.00',
+            null, // senderEmail
+            null, // optional
+            null, // customer
+            null, // cashier
+            null, // internet
+            null, // timezone
+            null, // additionalRequisite
+            null, // params
+            $requisite
         );
     }
 }

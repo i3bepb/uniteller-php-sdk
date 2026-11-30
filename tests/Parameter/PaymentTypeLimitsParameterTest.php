@@ -230,7 +230,6 @@ class PaymentTypeLimitsParameterTest extends TestCase
      *
      * @covers \Tmconsulting\Uniteller\Parameter\PaymentTypeLimitsParameter::setValue
      * @covers \Tmconsulting\Uniteller\Parameter\PaymentTypeLimitsParameter::validate
-     * @covers \Tmconsulting\Uniteller\Parameter\PaymentTypeLimitsParameter::isValidAmount
      *
      * @param array $value
      */

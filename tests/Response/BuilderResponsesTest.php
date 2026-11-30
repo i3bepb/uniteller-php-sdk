@@ -25,7 +25,7 @@ class BuilderResponsesTest extends ResponseTestCase
     {
         $body = "OrderNumber;Status;BillNumber;Error_Code\norder123;authorized;00001234;0\norder456;paid;00001235;0";
         $container = $this->responseContainer([new Response(200, [], $body)], function ($request) {
-            $this->assertSame('text/csv', $request->getHeaderLine('Accept'));
+            $this->assertSame('application/x-www-form-urlencoded', $request->getHeaderLine('Content-Type'));
         });
         $builder = $container->get($class)->setShopId('shop')->setPassword('password');
         if ($class === RecurrentBuilder::class) {
@@ -224,7 +224,7 @@ class BuilderResponsesTest extends ResponseTestCase
             function ($request) {
                 $this->assertSame('POST', $request->getMethod());
                 $this->assertSame(ApiEndpoints::FISCAL_CANCEL, (string)$request->getUri());
-                $this->assertSame('application/json', $request->getHeaderLine('Accept'));
+                $this->assertSame('application/x-www-form-urlencoded', $request->getHeaderLine('Content-Type'));
                 parse_str((string)$request->getBody(), $parameters);
                 $this->assertCount(4, $parameters);
                 $this->assertSame('order123', $parameters['OrderID']);

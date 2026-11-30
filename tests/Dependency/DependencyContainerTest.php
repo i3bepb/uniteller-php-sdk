@@ -7,18 +7,14 @@ use Psr\Container\ContainerInterface;
 use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
 use Tmconsulting\Uniteller\Callback\Callback;
+use Tmconsulting\Uniteller\Cancel\CancelBuilder;
 use Tmconsulting\Uniteller\Cancel\FiscalCancelBuilder;
-use Tmconsulting\Uniteller\Cancel\CancelWithReceiptBuilder;
 use Tmconsulting\Uniteller\Confirm\ConfirmBuilder;
 use Tmconsulting\Uniteller\Confirm\FiscalConfirmBuilder;
 use Tmconsulting\Uniteller\Dependency\Container;
 use Tmconsulting\Uniteller\Dependency\ServiceNotFoundException;
-use Tmconsulting\Uniteller\Payment\FastPaymentBuilder;
 use Tmconsulting\Uniteller\Payment\PaymentBuilder;
-use Tmconsulting\Uniteller\Payment\PaymentWithReceiptBuilder;
-use Tmconsulting\Uniteller\Payment\PreAuthPaymentBuilder;
-use Tmconsulting\Uniteller\Payment\PreAuthPaymentWithReceiptBuilder;
-use Tmconsulting\Uniteller\Payment\RecurrentStartPaymentBuilder;
+use Tmconsulting\Uniteller\Payment\PaymentRegistrationBuilder;
 use Tmconsulting\Uniteller\Recurrent\RecurrentBuilder;
 use Tmconsulting\Uniteller\Request\ParserInterface;
 use Tmconsulting\Uniteller\Request\ParserReceiptFromBase64;
@@ -26,7 +22,7 @@ use Tmconsulting\Uniteller\Request\ParserXml;
 use Tmconsulting\Uniteller\Request\RequestManager;
 use Tmconsulting\Uniteller\Results\FiscalResultsBuilder;
 use Tmconsulting\Uniteller\Results\ResultsBuilder;
-use Tmconsulting\Uniteller\Signature\SignatureInterface;
+use Tmconsulting\Uniteller\Signature\Signature;
 use Tmconsulting\Uniteller\Tests\TestCase;
 
 /**
@@ -58,23 +54,18 @@ class DependencyContainerTest extends TestCase
             ['NotExistClass', false],
             [Callback::class, true],
             [FiscalCancelBuilder::class, true],
-            [CancelWithReceiptBuilder::class, true],
+            [CancelBuilder::class, true],
             [ConfirmBuilder::class, true],
-            [FastPaymentBuilder::class, true],
+            [PaymentRegistrationBuilder::class, true],
             [LoggerInterface::class, true],
             [ParserInterface::class, true],
             [ParserReceiptFromBase64::class, true],
-            [PaymentBuilder::class, true],
-            [PaymentWithReceiptBuilder::class, true],
-            [PreAuthPaymentBuilder::class, true],
-            [PreAuthPaymentWithReceiptBuilder::class, true],
             [FiscalConfirmBuilder::class, true],
             [RecurrentBuilder::class, true],
-            [RecurrentStartPaymentBuilder::class, true],
             [RequestManager::class, true],
             [ResultsBuilder::class, true],
             [FiscalResultsBuilder::class, true],
-            [SignatureInterface::class, true],
+            [Signature::class, true],
         ];
     }
 
@@ -89,7 +80,7 @@ class DependencyContainerTest extends TestCase
     public function testHas(string $class, bool $exist)
     {
         $container = new Container();
-        $this->assertEquals($exist, $container->has($class));
+        $this->assertSame($exist, $container->has($class));
     }
 
     /**
@@ -111,25 +102,18 @@ class DependencyContainerTest extends TestCase
     public function testSetResolve()
     {
         $container = new Container();
-        $container->set(ParserInterface::class, new ParserXml(new ParserReceiptFromBase64()));
+        $parser = new ParserXml(new ParserReceiptFromBase64());
+        $container->set(ParserInterface::class, $parser);
 
         $this->assertTrue($container->has(ParserInterface::class));
-        $this->assertInstanceOf(ParserXml::class, $container->get(ParserInterface::class));
+        $this->assertSame($parser, $container->get(ParserInterface::class));
 
         $anyObject = (object)[
             'name'     => 'any',
             'property' => 'example',
         ];
         $container->set('abc', $anyObject);
-        $obj = $container->get('abc');
-        $ref = new \ReflectionObject($obj);
-        $this->assertTrue($ref->hasProperty('name'));
-        $this->assertTrue($ref->hasProperty('property'));
-        $this->assertFalse($ref->hasProperty('foo'));
-        $name = $ref->getProperty('name');
-        $this->assertEquals('any', $name->getValue($obj));
-        $property = $ref->getProperty('property');
-        $this->assertEquals('example', $property->getValue($obj));
+        $this->assertSame($anyObject, $container->get('abc'));
     }
 
     /**
@@ -149,7 +133,7 @@ class DependencyContainerTest extends TestCase
         // Проверяем, что зависимости были установлены
         $this->assertInstanceOf(
             ParserInterface::class,
-            $this->getProtectedOrPrivatePropertyValue($requestManager, 'parserOrders')
+            $this->getProtectedOrPrivatePropertyValue($requestManager, 'parser')
         );
         // Проверяем, что метод get устанавливает контейнер для объектов, реализующих ContainerAwareInterface
         $confirmBuilder = $container->get(ConfirmBuilder::class);

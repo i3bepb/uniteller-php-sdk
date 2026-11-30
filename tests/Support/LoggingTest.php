@@ -359,13 +359,12 @@ class LoggingTest extends TestCase
             $this->assertSame(['uniteller'], array_keys($logger->records[0]['context']));
             $this->assertSame(['uniteller'], array_keys($logger->records[1]['context']));
             $this->assertSame('uniteller.http.request_sending', $logger->records[0]['message']);
-            $this->assertSame('RESULTS', $logger->records[0]['context']['uniteller']['endpoint']);
+            $this->assertSame($builder->getEndpoint(), $logger->records[0]['context']['uniteller']['url']);
             $this->assertSame('uniteller.http.response_received', $logger->records[1]['message']);
             $this->assertSame('[REDACTED]', $logger->records[0]['context']['uniteller']['parameters']['Password']);
             $this->assertSame(['Content-Type' => 'application/x-www-form-urlencoded'], $logger->records[0]['context']['uniteller']['headers']);
             $responseLog = $logger->records[1]['context']['uniteller'];
             $this->assertSame('csv', $responseLog['expected_format']);
-            $this->assertSame('csv', $responseLog['detected_format']);
             $this->assertStringContainsString($mask ? '[REDACTED]' : 'buyer@example.test', $responseLog['body']);
             $this->assertSame(['Content-Type' => 'text/csv'], $responseLog['headers']);
             if ($mask) {

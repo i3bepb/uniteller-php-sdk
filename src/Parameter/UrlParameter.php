@@ -51,13 +51,13 @@ class UrlParameter extends BaseParameter
                 "Invalid {$this->unitellerName}: must be string."
             );
         }
-        $this->assertValidTrimmedString($value, $this->unitellerName);
+        $this->assertValidTrimmedString($this->unitellerName, $value);
         if (preg_match('/[А-Яа-яЁё]/u', $value)) {
             throw new NotValidParameterException(
                 "Invalid {$this->unitellerName}: Cyrillic characters are not allowed."
                 . " Use punycode for internationalized domain names."
             );
         }
-        $this->assertMaxLength($value, $this->unitellerName, $this->max);
+        $this->assertMaxLength($this->unitellerName, $value, $this->max);
     }
 }

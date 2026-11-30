@@ -191,16 +191,9 @@ class XmlOrderResponseParserTest extends TestCase
         $this->parseErrors($errorData, $requestMock, $responseMock);
     }
 
-    public function testParseErrorsWithoutErrors()
+    public function testResponseWithoutOrdersContainsNoOrders(): void
     {
-        $requestMock = $this->createMock(RequestInterface::class);
-        $responseMock = $this->createMock(ResponseInterface::class);
-
-        $this->parseErrors([], $requestMock, $responseMock);
-        $this->parseErrors(['OtherField' => 'value'], $requestMock, $responseMock);
-
-        // Если не было исключения, тест пройден
-        $this->assertTrue(true);
+        $this->assertSame([], $this->parseOrders(['OtherField' => 'value']));
     }
 
     private function parseOrders(array $data): array

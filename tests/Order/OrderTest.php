@@ -197,7 +197,7 @@ class OrderTest extends TestCase
     public function testEmptyEOrderDataHandling()
     {
         $this->order->setEOrderData('');
-        $this->assertEquals([], $this->order->getEOrderData());
+        $this->assertNull($this->order->getEOrderData());
     }
 
     public function testAdditionalFields()

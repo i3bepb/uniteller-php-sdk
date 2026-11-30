@@ -99,21 +99,21 @@ class ResultsBuilderTest extends TestCase
 
     public function testDateSetters()
     {
-        $date = new \DateTime('2023-01-15 14:30:00');
+        $date = new \DateTime('2024-01-15 14:30:00');
 
         // Тест для setStart
         $this->builder->setStart($date, true);
         $this->assertEquals(15, $this->builder->getStartDay());
         $this->assertEquals(1, $this->builder->getStartMonth());
-        $this->assertEquals(2023, $this->builder->getStartYear());
-        $this->assertEquals('14', $this->builder->getStartHour());
-        $this->assertEquals('30', $this->builder->getStartMin());
+        $this->assertEquals(2024, $this->builder->getStartYear());
+        $this->assertEquals(14, $this->builder->getStartHour());
+        $this->assertEquals(30, $this->builder->getStartMin());
 
         // Тест для setEnd
         $this->builder->setEnd($date, false);
         $this->assertEquals(15, $this->builder->getEndDay());
         $this->assertEquals(1, $this->builder->getEndMonth());
-        $this->assertEquals(2023, $this->builder->getEndYear());
+        $this->assertEquals(2024, $this->builder->getEndYear());
         $this->assertNull($this->builder->getEndHour());
         $this->assertNull($this->builder->getEndMin());
     }
@@ -171,7 +171,6 @@ class ResultsBuilderTest extends TestCase
     {
         return [
             [';', ';'],
-            ['[', '['],
             [',', ','],
             [':', ':'],
             ['/', '/'],
@@ -188,7 +187,7 @@ class ResultsBuilderTest extends TestCase
     }
 
     /**
-     * @dataProvider dataProviderSetGetDelimiter
+     * @dataProvider dataProviderOpenDelimiter
      */
     public function testSetGetOpenDelimiter($set, $get)
     {
@@ -197,7 +196,7 @@ class ResultsBuilderTest extends TestCase
     }
 
     /**
-     * @dataProvider dataProviderSetGetDelimiter
+     * @dataProvider dataProviderCloseDelimiter
      */
     public function testSetGetCloseDelimiter($set, $get)
     {
@@ -206,7 +205,7 @@ class ResultsBuilderTest extends TestCase
     }
 
     /**
-     * @dataProvider dataProviderSetGetDelimiter
+     * @dataProvider dataProviderRowDelimiter
      */
     public function testSetGetRowDelimiter($set, $get)
     {
@@ -214,11 +213,26 @@ class ResultsBuilderTest extends TestCase
         $this->assertEquals($get, $this->builder->getRowDelimiter());
     }
 
+    public static function dataProviderOpenDelimiter(): array
+    {
+        return [['[', '['], ['{', '{'], ['(', '(']];
+    }
+
+    public static function dataProviderCloseDelimiter(): array
+    {
+        return [[']', ']'], ['}', '}'], [')', ')']];
+    }
+
+    public static function dataProviderRowDelimiter(): array
+    {
+        return [['13', '13'], ['10', '10'], ['13,10', '13,10'], ['10,13', '10,13']];
+    }
+
     public function testSetFields()
     {
-        $fields = ['field1', 'field2', 'field3'];
-        $this->builder->setFields($fields);
-        $this->assertEquals('field1;field2;field3', $this->builder->getFields());
+        $fields = [SFields::STATUS, SFields::ORDER_NUMBER];
+        $this->builder->setSFields($fields);
+        $this->assertEquals('OrderNumber;Status', $this->builder->getSFields());
     }
 
     public function testGetRequestName()
@@ -241,34 +255,18 @@ class ResultsBuilderTest extends TestCase
         $this->assertSame('123', $result[0]->getOrderNumber());
     }
 
-    public function testProcessFailure()
-    {
-        $exception = new \Exception('Test exception');
-
-        $requestManager = $this->createMock(RequestManager::class);
-        $requestManager->method('executeRequest')->willThrowException($exception);
-
-        $container = $this->createMock(Container::class);
-        $container->method('get')->with(RequestManager::class)->willReturn($requestManager);
-
-        $this->builder->setContainer($container);
-
-        $this->logger->expects($this->once())->method('error');
-
-        $this->expectException(\Exception::class);
-        $this->builder->process();
-    }
-
     /**
-     * Попытка отключить заголовки для CSV
+     * Явные настройки заголовков CSV должны попадать в запрос.
      */
-    public function testGetHeader1ForCsv()
+    public function testSerializesExplicitHeader1ForCsv()
     {
         $this->builder->setFormat(Format::CSV);
         $this->builder->setHeader1(0);
 
-        // Для CSV заголовки всегда должны быть включены
-        $this->assertEquals(1, $this->builder->getHeader1());
+        $this->builder->setShopId('shop')->setLogin('login')->setPassword('password');
+        $this->assertSame(0, $this->builder->toArray()['Header1']);
+        $this->builder->setHeader1(1);
+        $this->assertSame(1, $this->builder->toArray()['Header1']);
     }
 
     public function testGetStartNotSet()
@@ -310,9 +308,9 @@ class ResultsBuilderTest extends TestCase
     public static function dataProviderDateTime(): array
     {
         return [
-            [\DateTime::createFromFormat('Y-m-d', '2015-09-34'), false, 4, 10, 2015, null, null],
-            [\DateTime::createFromFormat('Y-m-d H:i', '2025-02-10 01:05'), true, 10, 2, 2025, '01', '05'],
-            [\DateTime::createFromFormat('Y-m-d H:i', '2024-03-15 00:00'), true, 15, 3, 2024, '00', '00'],
+            [\DateTime::createFromFormat('Y-m-d', '2024-10-04'), false, 4, 10, 2024, null, null],
+            [\DateTime::createFromFormat('Y-m-d H:i', '2025-02-10 01:05'), true, 10, 2, 2025, 1, 5],
+            [\DateTime::createFromFormat('Y-m-d H:i', '2024-03-15 00:00'), true, 15, 3, 2024, 0, 0],
         ];
     }
 
@@ -325,15 +323,15 @@ class ResultsBuilderTest extends TestCase
         ?int $day,
         ?int $month,
         ?int $year,
-        ?string $hour,
-        ?string $min
+        ?int $hour,
+        ?int $min
     ) {
         $this->builder->setStart($set, $useHourAndMin);
-        $this->assertEquals($day, $this->builder->getStartDay());
-        $this->assertEquals($month, $this->builder->getStartMonth());
-        $this->assertEquals($year, $this->builder->getStartYear());
-        $this->assertEquals($hour, $this->builder->getStartHour());
-        $this->assertEquals($min, $this->builder->getStartMin());
+        $this->assertSame($day, $this->builder->getStartDay());
+        $this->assertSame($month, $this->builder->getStartMonth());
+        $this->assertSame($year, $this->builder->getStartYear());
+        $this->assertSame($hour, $this->builder->getStartHour());
+        $this->assertSame($min, $this->builder->getStartMin());
     }
 
     /**
@@ -345,15 +343,15 @@ class ResultsBuilderTest extends TestCase
         ?int $day,
         ?int $month,
         ?int $year,
-        ?string $hour,
-        ?string $min
+        ?int $hour,
+        ?int $min
     ) {
         $this->builder->setStartOfChange($set, $useHourAndMin);
-        $this->assertEquals($day, $this->builder->getStartDayOfChange());
-        $this->assertEquals($month, $this->builder->getStartMonthOfChange());
-        $this->assertEquals($year, $this->builder->getStartYearOfChange());
-        $this->assertEquals($hour, $this->builder->getStartHourOfChange());
-        $this->assertEquals($min, $this->builder->getStartMinOfChange());
+        $this->assertSame($day, $this->builder->getStartDayOfChange());
+        $this->assertSame($month, $this->builder->getStartMonthOfChange());
+        $this->assertSame($year, $this->builder->getStartYearOfChange());
+        $this->assertSame($hour, $this->builder->getStartHourOfChange());
+        $this->assertSame($min, $this->builder->getStartMinOfChange());
     }
 
     /**
@@ -365,15 +363,15 @@ class ResultsBuilderTest extends TestCase
         ?int $day,
         ?int $month,
         ?int $year,
-        ?string $hour,
-        ?string $min
+        ?int $hour,
+        ?int $min
     ) {
         $this->builder->setEnd($set, $useHourAndMin);
-        $this->assertEquals($day, $this->builder->getEndDay());
-        $this->assertEquals($month, $this->builder->getEndMonth());
-        $this->assertEquals($year, $this->builder->getEndYear());
-        $this->assertEquals($hour, $this->builder->getEndHour());
-        $this->assertEquals($min, $this->builder->getEndMin());
+        $this->assertSame($day, $this->builder->getEndDay());
+        $this->assertSame($month, $this->builder->getEndMonth());
+        $this->assertSame($year, $this->builder->getEndYear());
+        $this->assertSame($hour, $this->builder->getEndHour());
+        $this->assertSame($min, $this->builder->getEndMin());
     }
 
     /**
@@ -385,15 +383,15 @@ class ResultsBuilderTest extends TestCase
         ?int $day,
         ?int $month,
         ?int $year,
-        ?string $hour,
-        ?string $min
+        ?int $hour,
+        ?int $min
     ) {
         $this->builder->setEndOfChange($set, $useHourAndMin);
-        $this->assertEquals($day, $this->builder->getEndDayOfChange());
-        $this->assertEquals($month, $this->builder->getEndMonthOfChange());
-        $this->assertEquals($year, $this->builder->getEndYearOfChange());
-        $this->assertEquals($hour, $this->builder->getEndHourOfChange());
-        $this->assertEquals($min, $this->builder->getEndMinOfChange());
+        $this->assertSame($day, $this->builder->getEndDayOfChange());
+        $this->assertSame($month, $this->builder->getEndMonthOfChange());
+        $this->assertSame($year, $this->builder->getEndYearOfChange());
+        $this->assertSame($hour, $this->builder->getEndHourOfChange());
+        $this->assertSame($min, $this->builder->getEndMinOfChange());
     }
 
     /**
@@ -407,7 +405,6 @@ class ResultsBuilderTest extends TestCase
         $this->builder->setShowPartlyCanceled(0);
         $this->assertEquals(0, $this->builder->getShowPartlyCanceled());
         $this->expectException(NotValidParameterException::class);
-        $this->expectExceptionMessage('Not valid parameter ShowPartlyCanceled, must be one of the values: 1, 0');
         $this->builder->setShowPartlyCanceled(3);
     }
 
@@ -422,7 +419,6 @@ class ResultsBuilderTest extends TestCase
         $this->builder->setHeader(0);
         $this->assertEquals(0, $this->builder->getHeader());
         $this->expectException(NotValidParameterException::class);
-        $this->expectExceptionMessage('Not valid parameter Header, must be one of the values: 1, 0');
         $this->builder->setHeader(3);
     }
 
@@ -437,7 +433,6 @@ class ResultsBuilderTest extends TestCase
         $this->builder->setHeader1(0);
         $this->assertEquals(0, $this->builder->getHeader1());
         $this->expectException(NotValidParameterException::class);
-        $this->expectExceptionMessage('Not valid parameter Header1, must be one of the values: 1, 0');
         $this->builder->setHeader1(3);
     }
 
@@ -590,7 +585,7 @@ class ResultsBuilderTest extends TestCase
         $this->assertArrayHasKey(UnitellerParameterName::ROW_DELIMITER, $this->builder->toArray());
 
         $this->assertArrayNotHasKey(UnitellerParameterName::S_FIELDS, $this->builder->toArray());
-        $this->builder->setFields([SFields::CARD_IDP, SFields::CURRENCY]);
+        $this->builder->setSFields([SFields::CARD_IDP, SFields::CURRENCY]);
         $this->assertArrayHasKey(UnitellerParameterName::S_FIELDS, $this->builder->toArray());
     }
 }

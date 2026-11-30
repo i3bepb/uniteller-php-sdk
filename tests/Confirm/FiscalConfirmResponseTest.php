@@ -6,7 +6,7 @@ use GuzzleHttp\Psr7\Response;
 use Tmconsulting\Uniteller\Confirm\FiscalConfirmResult;
 use Tmconsulting\Uniteller\Confirm\FiscalConfirmResultParser;
 use Tmconsulting\Uniteller\Exception\InvalidResponseException;
-use Tmconsulting\Uniteller\Exception\Parameter\NotValidParameterException;
+use Tmconsulting\Uniteller\Exception\Parameter\ParameterNotRegisteredException;
 use Tmconsulting\Uniteller\Exception\RequestException;
 use Tmconsulting\Uniteller\Exception\ServerErrorException;
 use Tmconsulting\Uniteller\Receipt\FiscalReceipt;
@@ -17,38 +17,25 @@ use Tmconsulting\Uniteller\Tests\ResponseTestCase;
 
 class FiscalConfirmResponseTest extends ResponseTestCase
 {
-    /** @dataProvider explicitFormats */
-    public function testExplicitFormatIsSentAndSelectsResponseParser(string $format, string $code, string $accept): void
+    public function testRequestUsesFixedXmlResponseFormat(): void
     {
         $receipt = base64_encode(json_encode($this->receiptData()));
-        $body = $format === Format::CSV
-            ? "Result;ErrorMessage;Receipt\n11;Invalid ReceiptSignature;" . $receipt
-            : '<response><Result>11</Result><ErrorMessage>Invalid ReceiptSignature</ErrorMessage><Receipt>' . $receipt . '</Receipt></response>';
-        $container = $this->responseContainer([new Response(200, ['Content-Type' => $accept], $body)], function ($request) use ($code, $accept) {
-            $this->assertSame('POST', $request->getMethod());
-            $this->assertSame(ApiEndpoints::FISCAL_CONFIRM, (string)$request->getUri());
-            $this->assertSame($accept, $request->getHeaderLine('Accept'));
-            parse_str((string)$request->getBody(), $parameters);
-            $this->assertSame($code, $parameters['Format']);
-            if ($code === '1') {
-                $this->assertSame('1', $parameters['Header1']);
-            } else {
+        $body = '<response><Result>11</Result><ErrorMessage>Invalid ReceiptSignature</ErrorMessage><Receipt>'
+            . $receipt . '</Receipt></response>';
+        $container = $this->responseContainer([new Response(200, ['Content-Type' => 'application/xml'], $body)],
+            function ($request) {
+                $this->assertSame('POST', $request->getMethod());
+                $this->assertSame(ApiEndpoints::FISCAL_CONFIRM, (string)$request->getUri());
+                $this->assertSame('application/x-www-form-urlencoded', $request->getHeaderLine('Content-Type'));
+                parse_str((string)$request->getBody(), $parameters);
+                $this->assertArrayNotHasKey('Format', $parameters);
                 $this->assertArrayNotHasKey('Header1', $parameters);
-            }
-            $this->assertArrayHasKey('Signature', $parameters);
-            $this->assertArrayHasKey('ReceiptSignature', $parameters);
-            $this->assertArrayNotHasKey('Password', $parameters);
-        });
+                $this->assertArrayHasKey('Signature', $parameters);
+                $this->assertArrayHasKey('ReceiptSignature', $parameters);
+                $this->assertArrayNotHasKey('Password', $parameters);
+            });
         $builder = $this->fiscalBuilder($container);
-        $signature = $builder->getSignature();
-        $receiptSignature = $builder->getReceiptSignature();
-        $this->assertSame($builder, $builder->setFormat($format));
-        if ($format === Format::CSV) {
-            $this->assertSame($builder, $builder->setHeader1(1));
-        }
-        $this->assertSame($format, $builder->getResponseFormat());
-        $this->assertSame($signature, $builder->getSignature());
-        $this->assertSame($receiptSignature, $builder->getReceiptSignature());
+        $this->assertSame(Format::XML, $builder->getResponseFormat());
 
         $result = $builder->process();
         $this->assertSame(11, $result->getResult());
@@ -56,31 +43,12 @@ class FiscalConfirmResponseTest extends ResponseTestCase
         $this->assertCount(1, $result->getReceipts());
     }
 
-    public function explicitFormats(): array
-    {
-        return [[Format::CSV, '1', 'text/csv'], [Format::XML, '3', 'application/xml']];
-    }
-
-    /** @dataProvider unsupportedFormats */
-    public function testUnsupportedFormatIsRejectedBeforeSending(string $format): void
+    public function testRejectsFormatParameterForFixedXmlEndpoint(): void
     {
         $builder = $this->fiscalBuilder($this->responseContainer([]));
-        $this->expectException(NotValidParameterException::class);
-        $builder->setFormat($format);
-    }
-
-    public function unsupportedFormats(): array
-    {
-        return [[Format::BRACKETS], [Format::SOAP], [Format::JSON], ['unknown']];
-    }
-
-    public function testCsvWithMultipleResultsIsRejected(): void
-    {
-        $container = $this->responseContainer([new Response(200, [], "Result;ErrorMessage\n0;\n11;Invalid ReceiptSignature")]);
-        $builder = $this->fiscalBuilder($container)->setFormat(Format::CSV);
-        $this->expectException(InvalidResponseException::class);
-        $this->expectExceptionMessage('Expected one row in FiscalConfirm CSV response');
-        $builder->process();
+        $this->expectException(ParameterNotRegisteredException::class);
+        $this->expectExceptionMessage('Format');
+        $builder->setFormat(Format::CSV);
     }
 
     /** @dataProvider receiptCounts */
@@ -94,8 +62,7 @@ class FiscalConfirmResponseTest extends ResponseTestCase
         }
         $body = '<response><Result>0</Result><Receipt>' . base64_encode(json_encode($receipts)) . '</Receipt></response>';
         $container = $this->responseContainer([new Response(200, [], $body)], function ($request) {
-            $this->assertSame(ApiEndpoints::FISCAL_CONFIRM, strtok((string)$request->getUri(), '?'));
-            $this->assertSame('application/xml', $request->getHeaderLine('Accept'));
+            $this->assertSame(ApiEndpoints::FISCAL_CONFIRM, (string)$request->getUri());
             parse_str((string)$request->getBody(), $parameters);
             $this->assertArrayNotHasKey('Format', $parameters);
             $this->assertArrayHasKey('ReceiptSignature', $parameters);

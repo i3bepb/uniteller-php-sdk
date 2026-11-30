@@ -19,10 +19,12 @@ class StatusTest extends TestCase
     public function provideAvailableUnitellerStatuses()
     {
         return [
-            [Status::NEWEST, 'new'],
+            [null, null],
+            [null, 'new'],
             [Status::AUTHORIZED, 'authorized'],
             [Status::NOT_AUTHORIZED, 'not authorized'],
-            [Status::PAID, 'paid'],
+            [Status::PAID, 'PAID'],
+            [Status::PARTLY_CANCELLED, 'partly canceled'],
             [Status::CANCELLED, 'cancelled'],
             [Status::CANCELLED, 'canceled'],
             [Status::WAITING, 'waiting'],
@@ -37,6 +39,6 @@ class StatusTest extends TestCase
      */
     public function testShouldBeStatusResolverAlwaysReturnCorrectResult($expected, $name)
     {
-        $this->assertEquals($expected, Status::resolve($name));
+        $this->assertSame($expected, Status::resolve($name));
     }
 }

@@ -35,7 +35,7 @@ class RegisterTest extends TestCase
             'fdo_attr'      => '123abc456',
             'fiscal_link'   => 'https://nalog.ru/check',
             'qr'            => 'qr-code-data',
-            'markinginfo'   => json_encode(['mark' => 'abc', 'code' => 123]),
+            'markinginfo'   => ['mark' => 'abc', 'code' => 123],
         ];
 
         $this->assertSame($expected, $register->jsonSerialize());

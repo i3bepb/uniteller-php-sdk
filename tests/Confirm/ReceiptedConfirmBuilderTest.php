@@ -2,9 +2,9 @@
 
 namespace Tmconsulting\Uniteller\Tests\Confirm;
 
-use Psr\Log\LoggerInterface;
 use Tmconsulting\Uniteller\Confirm\FiscalConfirmBuilder;
 use Tmconsulting\Uniteller\Dependency\Container;
+use Tmconsulting\Uniteller\Exception\Parameter\NotValidParameterException;
 use Tmconsulting\Uniteller\Exception\Parameter\RequiredParameterException;
 use Tmconsulting\Uniteller\Parameter\Enum\UnitellerParameterName;
 use Tmconsulting\Uniteller\Receipt\Enum\Kind;
@@ -17,14 +17,12 @@ use Tmconsulting\Uniteller\Receipt\Enum\Vat;
 use Tmconsulting\Uniteller\Receipt\Item;
 use Tmconsulting\Uniteller\Receipt\PaymentInfo;
 use Tmconsulting\Uniteller\Receipt\Receipt;
-use Tmconsulting\Uniteller\Request\ParserCsv;
-use Tmconsulting\Uniteller\Request\ParserInterface;
 use Tmconsulting\Uniteller\Request\RequestManager;
 use Tmconsulting\Uniteller\Signature\Signature;
 use Tmconsulting\Uniteller\Tests\TestCase;
 
 /**
- * @coversDefaultClass \Tmconsulting\Uniteller\Confirm\FiscalConfirmBuilder;
+ * @coversDefaultClass \Tmconsulting\Uniteller\Confirm\FiscalConfirmBuilder
  */
 class ReceiptedConfirmBuilderTest extends TestCase
 {
@@ -39,10 +37,10 @@ class ReceiptedConfirmBuilderTest extends TestCase
     {
         return [
             ['504', '504', false],
-            [1798257, '1798257', false],
-            ['', '', true],
+            [1798257, 1798257, false],
+            ['', null, true],
             ['abc', 'abc', false],
-            [null, null, true],
+            [null, null, false],
         ];
     }
 
@@ -52,20 +50,17 @@ class ReceiptedConfirmBuilderTest extends TestCase
      * @param bool $exception
      *
      * @dataProvider dataProviderGetOrderId
-     *
-     * @covers       \Tmconsulting\Uniteller\Confirm\FiscalConfirmBuilder::setOrderId
-     * @covers       \Tmconsulting\Uniteller\Confirm\FiscalConfirmBuilder::getOrderId
      */
     public function testSetAndGetOrderId($set, $get, bool $exception)
     {
         if ($exception) {
-            $this->expectException(RequiredParameterException::class);
-            $this->expectExceptionMessage('Parameter OrderID empty or not set');
+            $this->expectException(NotValidParameterException::class);
+            $this->expectExceptionMessage('Invalid OrderID:');
         }
         if ($set !== null) {
             $this->builder->setOrderId($set);
         }
-        $this->assertEquals($get, $this->builder->getOrderId());
+        $this->assertSame($get, $this->builder->getOrderId());
     }
 
     public static function dataProviderGetReceipt(): array
@@ -79,7 +74,7 @@ class ReceiptedConfirmBuilderTest extends TestCase
             2
         );
         return [
-            [$receipt, $receipt],
+            [$receipt, $receipt->toBase64()],
         ];
     }
 
@@ -88,34 +83,30 @@ class ReceiptedConfirmBuilderTest extends TestCase
      * @param $get
      *
      * @dataProvider dataProviderGetReceipt
-     *
-     * @covers       \Tmconsulting\Uniteller\Confirm\FiscalConfirmBuilder::setReceipt
-     * @covers       \Tmconsulting\Uniteller\Confirm\FiscalConfirmBuilder::getReceipt
      */
     public function testSetAndGetReceipt($set, $get)
     {
         if ($set !== null) {
             $this->builder->setReceipt($set);
         }
-        $this->assertEquals($get, $this->builder->getReceipt());
+        $this->assertSame($get, $this->builder->getReceipt());
     }
 
-    /**
-     * @covers \Tmconsulting\Uniteller\Confirm\FiscalConfirmBuilder::getReceipt
-     */
-    public function testGetReceiptThrowsExceptionWhenNotSet()
+    public function testPreparingRequestRequiresReceipt()
     {
+        $this->builder->setShopId('shop')->setOrderId('order')->setPassword('secret')->setSubtotal('20.00');
         $this->expectException(RequiredParameterException::class);
-        $this->builder->getReceipt();
+        $this->expectExceptionMessage('Receipt');
+        $this->builder->toArray();
     }
 
-    public static function dataProviderGetSubtotalP(): array
+    public static function dataProviderGetSubtotal(): array
     {
         return [
-            ['100', 100, false],
+            ['100', '100', false],
             [100, 100, false],
-            [100.5, 100.5, false],
-            ['', 0, true],
+            ['100.50', '100.50', false],
+            ['', null, true],
         ];
     }
 
@@ -124,21 +115,18 @@ class ReceiptedConfirmBuilderTest extends TestCase
      * @param $get
      * @param bool $exception
      *
-     * @dataProvider dataProviderGetSubtotalP
-     *
-     * @covers       \Tmconsulting\Uniteller\Confirm\FiscalConfirmBuilder::setSubtotalP
-     * @covers       \Tmconsulting\Uniteller\Confirm\FiscalConfirmBuilder::getSubtotalP
+     * @dataProvider dataProviderGetSubtotal
      */
-    public function testSetAndGetSubtotalP($set, $get, bool $exception)
+    public function testSetAndGetSubtotal($set, $get, bool $exception)
     {
         if ($exception) {
-            $this->expectException(RequiredParameterException::class);
-            $this->expectExceptionMessage('Parameter Subtotal empty or not set');
+            $this->expectException(NotValidParameterException::class);
+            $this->expectExceptionMessage('Invalid Subtotal:');
         }
         if ($set !== null) {
-            $this->builder->setSubtotalP($set);
+            $this->builder->setSubtotal($set);
         }
-        $this->assertEquals($get, $this->builder->getSubtotalP());
+        $this->assertSame($get, $this->builder->getSubtotal());
     }
 
     /**
@@ -148,7 +136,7 @@ class ReceiptedConfirmBuilderTest extends TestCase
     {
         $this->builder->setOrderId('order9')
             ->setShopId('2134423')
-            ->setSubtotalP(20)
+            ->setSubtotal(20)
             ->setPassword('password');
         $this->assertEquals(
             '29DE4E939628FF7E54CA7E815A4193B6',
@@ -163,7 +151,7 @@ class ReceiptedConfirmBuilderTest extends TestCase
     {
         $shopId = '123';
         $orderId = 'order123';
-        $subtotalP = 100.50;
+        $subtotalP = '100.50';
         $password = 'password';
         $item = new Item('Демонстрация', 1, 2, Unit::PIECE, 2, Vat::FIVE, Payattr::FULL_PAYMENT, Lineattr::SERVICE, null);
         $payment = new PaymentInfo(Kind::CARD, TypePaymentMethod::WITHOUT_ADDITIONAL, 2);
@@ -178,7 +166,7 @@ class ReceiptedConfirmBuilderTest extends TestCase
             ->setPassword($password)
             ->setShopId($shopId)
             ->setOrderId($orderId)
-            ->setSubtotalP($subtotalP)
+            ->setSubtotal($subtotalP)
             ->setReceipt($receipt);
 
         $expectedArray = [

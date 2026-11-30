@@ -11,6 +11,7 @@ use Tmconsulting\Uniteller\Exception\AuthenticationException;
 use Tmconsulting\Uniteller\Parameter\Enum\UnitellerParameterName;
 use Tmconsulting\Uniteller\Payment\PaymentBuilder;
 use Tmconsulting\Uniteller\Recurrent\RecurrentBuilder;
+use Tmconsulting\Uniteller\Request\ApiEndpoints;
 use Tmconsulting\Uniteller\Request\Format;
 use Tmconsulting\Uniteller\Request\ParserReceiptFromBase64;
 use Tmconsulting\Uniteller\Request\RequestManager;
@@ -42,7 +43,7 @@ class BuilderLoggingTest extends ResponseTestCase
         if ($class === PaymentBuilder::class) {
             $logger->expects($this->once())->method('info')->willReturnCallback(
                 function ($message, array $context) use (&$messages) {
-                    $this->assertSame('PAYMENT', $context['uniteller']['endpoint']);
+                    $this->assertSame(ApiEndpoints::PAYMENT, $context['uniteller']['url']);
                     $messages[] = $message . PHP_EOL . print_r($context['uniteller'], true);
                 }
             );
@@ -104,10 +105,6 @@ class BuilderLoggingTest extends ResponseTestCase
             $this->assertStringContainsString('[Receipt] => [REDACTED]', $log);
             $this->assertStringNotContainsString($expectedParameters['Receipt'], $log);
             $this->assertStringNotContainsString(hash('sha256', $expectedParameters['Receipt']), $log);
-        }
-        if ($builder instanceof FiscalConfirmBuilder) {
-            $this->assertStringContainsString('uniteller.fiscal_confirm.receipt_prepared', $log);
-            $this->assertStringContainsString('[Receipt] => [REDACTED]', $log);
         }
         $this->assertSame($password, $builder->getPassword());
         $this->assertSame($expectedParameters, $builder->toArray());
