@@ -1,215 +1,134 @@
 # Uniteller PHP SDK
 
-<br />
+[Русский](README_RU.md)
 
-<p align="center">
-    <img src="https://lk.uniteller.ru/images/ulogo.png" width="128" alt="Uniteller" />
-</p>
+Unofficial PHP SDK for Uniteller online payment processing. This is an independently maintained fork of the [original SDK](https://github.com/tmconsulting/uniteller-php-sdk), packaged as `i3bepb/uniteller-php-sdk`.
 
-<br />
+## Supported operations
 
-<p align="center">
-    <a href="https://travis-ci.org/tmconsulting/uniteller-php-sdk" target="_blank">
-        <img src="https://travis-ci.org/tmconsulting/uniteller-php-sdk.svg?branch=master" />
-    </a>
-    <a href="https://packagist.org/packages/tmconsulting/uniteller-php-sdk" target="_blank">
-        <img src="https://poser.pugx.org/tmconsulting/uniteller-php-sdk/v/stable" />
-    </a>
-    <a href="https://packagist.org/packages/tmconsulting/uniteller-php-sdk" target="_blank">
-        <img src="https://poser.pugx.org/tmconsulting/uniteller-php-sdk/license" />
-    </a>
-</p>
+| Operation | Methods |
+| --- | --- |
+| Payments, including payments with fiscal receipts | `payment()`, `fiscalPayment()` |
+| Two-stage payments | `preAuthPayment()`, `fiscalPreAuthPayment()`, `confirm()`, `fiscalConfirm()` |
+| Order registration to obtain a payment link | `paymentRegistration()` and its variants |
+| Recurring payments | `recurrentStartPayment()`, `recurrentContinuePayment()` |
+| Fast Payment System (SBP) payments | `sbpPayment()`, `sbpFiscalPayment()`, and B2B variants |
+| Cancellations, refunds, and results | `cancel()`, `fiscalCancel()`, `results()`, `fiscalResults()` |
+| Order status notifications | `callback()` |
 
-<br />
+## Installation
 
-PHP (7.2+) SDK for integration internet-acquiring of the Uniteller (unofficial).
-[This documentation is available in Russian language](README_RU.md).
-Also, this SDK integrated with [Payum](https://github.com/Payum/Payum) library and you can use [gateway](https://github.com/tmconsulting/payum-uniteller-gateway).
+The package declares compatibility with PHP 7.2.5 through the rest of the 7.x series and with PHP 8.x. It requires the JSON, DOM, SimpleXML, and libxml extensions, plus implementations of PSR-18 and PSR-17. The examples below use Guzzle, which provides both.
 
-Features:
-* payment (method `pay`)
-* recurrent (method `recurrent`)
-* cancel (method `unblock`)
-* receive results
-* callback (method for verify incoming signature)
-* general error handler for any request
-* general statuses (In the requests/responses may to meet `canceled` or `cancelled` variants. They will be converted to general status like as `cancelled`.)
+Once the package is published on Packagist:
 
-TODO:
-* translate to English comments and system (error) messages
-* validation
-* implement method `card`
-* implement method `confirm` 
-
-## Install
-
-For install package follow this command:
-
-`composer require tmconsulting/uniteller-php-sdk`
-
-## Usage
-
-A few usage example the current SDK your can found on the `examples` folder. 
-Just follow instruction on `README.md` file. 
-
-### Configure credentials  
-
-```php
-<?php
-$uniteller = new \Tmconsulting\Uniteller\Client();
-$uniteller->setShopId('you_shop_id');
-$uniteller->setLogin('you_login_number');
-$uniteller->setPassword('you_password');
-$uniteller->setBaseUri('https://wpay.uniteller.ru');
+```sh
+composer require i3bepb/uniteller-php-sdk guzzlehttp/guzzle
 ```
 
-### Redirect to page payment 
+Until then, install from the `dev` branch:
 
-So, for redirect to page your enough to run `payment` method with parameters like as:
-
-```php
-<?php
-use Tmconsulting\Uniteller\Payment\PaymentBuilder;
-
-$builder = new PaymentBuilder();
-$builder
-    ->setOrderId(mt_rand(10000, 99999))
-    ->setSubtotalP(10)
-    ->setCustomerIdp(mt_rand(10000, 99999))
-    ->setUrlReturnOk('http://google.ru/?q=success')
-    ->setUrlReturnNo('http://google.ru/?q=failure');
-
-$container->payment($builder)->go();
-// if you don't need redirect
-// $uniteller->payment($builder)->getUri();
-
+```sh
+composer config repositories.uniteller vcs https://github.com/i3bepb/uniteller-php-sdk.git
+composer require 'i3bepb/uniteller-php-sdk:dev-dev' guzzlehttp/guzzle
 ```
 
-or use plain array
+## Your first payment
+
+Pass the shop ID and password from your application's configuration. Use your own unique order identifier for `$orderId`.
 
 ```php
-<?php
-$container->payment([
-    'Order_IDP' => mt_rand(10000, 99999),
-    // ... other parameters
-])->go();
+use Tmconsulting\Uniteller\Uniteller;
+
+$uniteller = new Uniteller();
+
+$payment = $uniteller->payment()
+    ->setShopId($shopId)
+    ->setPassword($password)
+    ->setOrderId($orderId)
+    ->setSubtotal('100.50')
+    ->setUrlReturnOk('https://shop.example/payment/success')
+    ->setUrlReturnNo('https://shop.example/payment/failure')
+    ->process();
+
+$paymentUrl = $payment->getUrl();
 ```
 
-### Recurrent payment
+This call builds a signed URL without making a request to Uniteller. Use your application's redirect mechanism to send the customer to `$paymentUrl`. A return to the success page is not proof of payment. Update the order status based on a verified notification or an API result from Uniteller.
+
+## API requests
+
+For operations that send requests to Uniteller (such as order registration, confirmation, refunds, and retrieving results), configure the HTTP transport before calling the operation:
 
 ```php
-<?php
-use Tmconsulting\Uniteller\Recurrent\RecurrentBuilder;
+use GuzzleHttp\Client;
+use GuzzleHttp\Psr7\HttpFactory;
 
-$builder = (new RecurrentBuilder())
-    ->setOrderIdp(mt_rand(10000, 99999))
-    ->setSubtotalP(15)
-    ->setParentOrderIdp(00000) // order id of any past payment
-    ->setParentShopIdp($container->getShopId()); // optional
-
-$results = $container->recurrent($builder);
+$factory = new HttpFactory();
+$uniteller->withHttpTransport(new Client(), $factory, $factory);
 ```
 
-or use plain array
+## Uniteller notifications
+
+Set the handler URL in the shop settings. The SDK reads the POST fields from `$_POST`, verifies the notification signature and, if a receipt is supplied, verifies its separate signature. JSON notifications are not yet supported; use a form-encoded POST.
 
 ```php
-<?php
-$results = $container->recurrent([
-    'Order_IDP' => mt_rand(10000, 99999),
-    // ... other parameters
-]);
-```
+use Tmconsulting\Uniteller\Exception\UnitellerRuntimeException;
+use Tmconsulting\Uniteller\Uniteller;
 
-### Cancel payment
-
-```php
-<?php
-use Tmconsulting\Uniteller\Cancel\FiscalCancelBuilder;
-
-$builder = (new FiscalCancelBuilder())->setBillNumber('RRN Number, (12 digits)');
-$results = $container->cancel($builder);
-```
-
-or
-
-```php
-<?php
-use Tmconsulting\Uniteller\Order\Status;
-
-$results = $container->cancel([
-    'Billnumber' => 'RRN Number, (12 digits)',
-    // ...
-]);
-
-foreach ($results as $payment) {
-    // see Tmconsulting\Uniteller\Order\Order for other methods.
-    if ($payment->getStatus() === Status::CANCELLED) {
-        // payment was cancelled
-    }    
-} 
-```
-
-### Receive results
-
-```php
-<?php
-
-$results = $container->results([
-    'ShopOrderNumber' => 'Order_IDP number'
-]);
-
-var_dump($results);
-
-// $results[0]->getCardNumber();
-```
-
-### Callback (gateway notification)
-
-Receive incoming parameters from gateway and verifying signature.
-
-```php
-<?php
-if (! $container->verifyCallbackRequest(['all_parameters_from_post_with_signature'])) {
-    return 'invalid_signature';
+try {
+    $notification = (new Uniteller())
+        ->callback()
+        ->setPassword($password)
+        ->process();
+} catch (UnitellerRuntimeException $e) {
+    $status = $e->getCode();
+    http_response_code(in_array($status, [400, 403, 405], true) ? $status : 500);
+    exit;
 }
+
+// Your application's handler checks the order and saves its new status.
+$applyPaymentUpdate($notification);
+
+http_response_code(200);
+echo 'OK';
 ```
 
-## Tests
+Check that the notification belongs to your order and that the amount, when provided, matches what you expect. Uniteller may retry notifications, so processing the same notification again must not duplicate actions on the order. Return HTTP 200 only after processing succeeds.
 
-`vendor/bin/phpunit`
+## Logging and debugging
+
+Pass a PSR-3 logger with `withLogger($logger)`. By default, the SDK masks sensitive fields it recognizes in regular logs. Debug mode is off by default.
+
+To inspect signature calculation locally, create a separate SDK instance and enable debug mode before creating a builder:
+
+```php
+$debugUniteller = (new Uniteller())
+    ->withLogger($logger)
+    ->withDebug();
+```
+
+**Use test data only. Do not enable debug mode in production.** The `uniteller.signature.calculated` event logs the original inputs, including the shop password and, if supplied, the receipt and customer data, along with intermediate hashes and the final signature. Masking does not apply to this event. Do not send these entries to shared logs or support. Discard the debug instance when you are done.
+
+## Migrating from the original package
+
+Changing the dependency name alone is not enough. Replace the old `Client` with the `Uniteller` facade and its operation builders. The `Tmconsulting\Uniteller` namespace is unchanged, so do not install this fork and the original package together.
+
+## Tests and examples
+
+Integration examples are in [`example/`](example/). Run the tests from the repository root:
+
+```sh
+composer install
+vendor/bin/phpunit
+```
+
+One test uses Xdebug to inspect an HTTP header. If Xdebug is unavailable, you can run the rest of the suite with:
+
+```sh
+vendor/bin/phpunit --filter '^(?!.*testGoSendsHeader)'
+```
 
 ## License
 
-MIT.
-
-| № | task | status |
-| :--- | :--- | :--- |
-| 1 | Запрос на оплату\(https://wpay.uniteller.ru/pay/\). Параметры запроса, сигнатура. | Да |
-| 2 | Преавторизация платежа. Запрос выше, доработки. | Да |
-| 3 | Подтверждение платежа, проведённого с преавторизацией \(https://wpay.uniteller.ru/confirm/\). Параметры запроса, сигнатура. | Да |
-| 4 | Отмена платежа и возврат средств \(https://wpay.uniteller.ru/unblock/\). Параметры запроса. | Да |
-| 5 | Запрос результата авторизации \(https://wpay.uniteller.ru/results/\) проще говоря список заказов. Параметры запроса. | Да |
-| 6 | Уведомление об изменении статуса заказа. Тут и с фиксализацией | Да |
-| 7 | Парсинг ответов в csv формате. Обработка ошибок в ответах | При появлении нового запроса, возможно доработка |
-| 8 | Парсинг ответов в xml формате. Обработка ошибок в ответах. | Нет |
-| 9 | Форма оплаты в iframe. Разобраться, попробовать, что необходимо для этого. | Нет |
-| 10 | Платёж в фоновом режиме. Нам не нужен | Нет |
-| 11 | Оплата с помощью платёжной ссылки. Нам не нужен | Нет |
-| 12 | Рекуррентные платежи \(https://wpay.uniteller.ru/recurrent/\). Связан с Запросом на оплату. Нам не нужен | Да |
-| 13 | Регистрация банковских карт и все запросы по просмотру, удалению, блокировке. Нам не нужен | Нет |
-| 14 | Запрос оплаты с фискализацией \(https://fpay.uniteller.ru/v2/pay\). Параметры запроса, сигнатура. | Да |
-| 15 | Описание чека. | Да |
-| 16 | Преавторизация с фискализацией \(https://fpay.uniteller.ru/v2/api/iacheck\). Параметры запроса, сигнатура. | Нет |
-| 17 | Отмена платежа с фискализацией \(https://fpay.uniteller.ru/v2/cancel\). Параметры запроса, сигнатура. | Нет |
-| 18 | Запрос статуса заказа с фискализацией \(https://fpay.uniteller.ru/v2/results\), короче список заказов. Параметры запроса, сигнатура. | Нет |
-| 19 | Оплата Apple Pay через API. Нам не нужен. | Нет |
-| 20 | Оплата Google Pay через API. Нам не нужен. | Нет |
-| 21 | Платёж в фоновом режиме с фискализацией \(https://fpay.uniteller.ru/v2/api/pay\). Нам не нужен. | Нет |
-| 22 | Рекуррентный платёж с фискализацией \(https://fpay.uniteller.ru/v2/recurrent\). Нам не нужен. | Нет |
-| 23 | Преавторизация с печатью чека аванса с использованием платёжной формы. Нам не нужен. | Нет |
-| 24 | Преавторизация с печатью чека аванса через API. Нам не нужен. | Нет |
-| 25 | Преавторизация с печатью чека аванса через упрощённый API. Нам не нужен. | Нет |
-| 26 | Подтверждение платежа с преавторизацией с печатью чека аванса. Нам не нужен. | Нет |
-| 27 | Запрос регистрации заказа с фискализацией для оплаты с помощью платёжной ссылки \(https://fpay.uniteller.ru/v2/api/register\). Нам не нужен. | Нет |
-| 28 | Формирование чека коррекции через упрощённый API \(https://fpay.uniteller.ru/v2/api/correct\). | Нет |
-| 29 | Оплата СБП. Доработка первого запроса на оплату | Нет |
+[MIT](LICENSE). The original project's copyright notice is retained.
