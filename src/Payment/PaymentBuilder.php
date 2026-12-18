@@ -8,7 +8,6 @@ use Tmconsulting\Uniteller\Exception\Parameter\RequiredParameterException;
 use Tmconsulting\Uniteller\Parameter\AmountParameter;
 use Tmconsulting\Uniteller\Parameter\BooleanParameter;
 use Tmconsulting\Uniteller\Parameter\CallbackFieldsParameter;
-use Tmconsulting\Uniteller\Parameter\Enum\CallbackFormat;
 use Tmconsulting\Uniteller\Parameter\Enum\CanonicalParameterName;
 use Tmconsulting\Uniteller\Parameter\Enum\Currency;
 use Tmconsulting\Uniteller\Parameter\Enum\EMoneyType;
@@ -59,10 +58,6 @@ use Tmconsulting\Uniteller\Request\ApiEndpoints;
  * @method $this setCallbackFields(array $callbackFields) Список дополнительных полей, передаваемых в уведомлении об изменении статуса заказа
  * @method mixed getCallbackFields()
  * @method bool hasCallbackFields()
- *
- * @method $this setCallbackFormat(string $callbackFormat) Запрашиваемый формат уведомления о статусе оплаты
- * @method string|null getCallbackFormat()
- * @method bool hasCallbackFormat()
  *
  * @method $this setCardId(string|int $cardId) Идентификатор зарегистрированной карты, до 128 символов
  * @method string|null getCardId()
@@ -252,13 +247,6 @@ class PaymentBuilder extends BaseBuilder
             )
         );
         // Запрашиваемый формат уведомления о статусе оплаты.
-        $this->parameters->add(
-            new EnumParameter(
-                CanonicalParameterName::CALLBACK_FORMAT,
-                UnitellerParameterName::CALLBACK_FORMAT,
-                CallbackFormat::toArray()
-            )
-        );
         // Идентификатор зарегистрированной карты (до 128 символов).
         $this->parameters->add(
             new ScalarParameter(CanonicalParameterName::CARD_ID, UnitellerParameterName::CARD_IDP, 128)

@@ -12,7 +12,6 @@ use Tmconsulting\Uniteller\Parameter\Enum\UnitellerParameterName;
 use Tmconsulting\Uniteller\Payment\PaymentBuilder;
 use Tmconsulting\Uniteller\Recurrent\RecurrentBuilder;
 use Tmconsulting\Uniteller\Request\ApiEndpoints;
-use Tmconsulting\Uniteller\Request\Format;
 use Tmconsulting\Uniteller\Request\ParserReceiptFromBase64;
 use Tmconsulting\Uniteller\Request\RequestManager;
 use Tmconsulting\Uniteller\Results\FiscalResultsBuilder;
@@ -63,7 +62,7 @@ class BuilderLoggingTest extends ResponseTestCase
         $container->setDebug(true);
         $builder = $container->get($class)->setShopId('shop123')->setPassword($password);
         if ($builder instanceof ResultsBuilder) {
-            $builder->setLogin('login')->setFormat(Format::CSV);
+            $builder->setLogin('login');
         } elseif ($builder instanceof ConfirmBuilder) {
             $builder->setLogin('login')->setBillNumber('00001234');
         } else {

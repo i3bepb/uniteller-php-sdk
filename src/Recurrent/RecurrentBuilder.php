@@ -8,7 +8,6 @@ use Tmconsulting\Uniteller\Dependency\ContainerAwareInterface;
 use Tmconsulting\Uniteller\Dependency\ContainerAwareTrait;
 use Tmconsulting\Uniteller\Exception\Parameter\RequiredParameterException;
 use Tmconsulting\Uniteller\Parameter\AmountParameter;
-use Tmconsulting\Uniteller\Parameter\Enum\CallbackFormat;
 use Tmconsulting\Uniteller\Parameter\Enum\CanonicalParameterName;
 use Tmconsulting\Uniteller\Parameter\Enum\UnitellerParameterName;
 use Tmconsulting\Uniteller\Parameter\EnumParameter;
@@ -56,9 +55,6 @@ use Tmconsulting\Uniteller\Support\ExceptionContext;
  * @method string|null getCustomerId()
  * @method bool hasCustomerId()
  *
- * @method $this setCallbackFormat(string $callbackFormat) Запрашиваемый формат уведомления о статусе оплаты
- * @method string|null getCallbackFormat()
- * @method bool hasCallbackFormat()
  */
 class RecurrentBuilder extends BaseBuilder implements BuilderInterface, ContainerAwareInterface
 {
@@ -111,13 +107,6 @@ class RecurrentBuilder extends BaseBuilder implements BuilderInterface, Containe
             new ScalarParameter(CanonicalParameterName::CUSTOMER_ID, UnitellerParameterName::CUSTOMER_IDP, 64)
         );
         // Запрашиваемый формат уведомления о статусе оплаты.
-        $this->parameters->add(
-            new EnumParameter(
-                CanonicalParameterName::CALLBACK_FORMAT,
-                UnitellerParameterName::CALLBACK_FORMAT,
-                CallbackFormat::toArray()
-            )
-        );
     }
 
     /**

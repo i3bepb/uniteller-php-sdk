@@ -11,9 +11,7 @@ use Tmconsulting\Uniteller\Parameter\Enum\PaymentsResults;
 use Tmconsulting\Uniteller\Parameter\Enum\SFields;
 use Tmconsulting\Uniteller\Parameter\Enum\Success;
 use Tmconsulting\Uniteller\Parameter\Enum\UnitellerParameterName;
-use Tmconsulting\Uniteller\Parameter\Enum\ZipFlag;
 use Tmconsulting\Uniteller\Request\ApiEndpoints;
-use Tmconsulting\Uniteller\Request\Format;
 use Tmconsulting\Uniteller\Request\RequestManager;
 use Tmconsulting\Uniteller\Results\ResultsBuilder;
 use Tmconsulting\Uniteller\Signature\Signature;
@@ -45,7 +43,6 @@ class ResultsBuilderTest extends TestCase
         $this->builder->setShopId('test_shop');
         $this->builder->setLogin('test_login');
         $this->builder->setPassword('test_password');
-        $this->builder->setFormat(Format::XML);
     }
 
     public static function dataProviderSetGetOrderId(): array
@@ -143,91 +140,6 @@ class ResultsBuilderTest extends TestCase
         $this->builder->setPaymentsResults(999);
     }
 
-    public static function dataProviderSetGetZipFlagValid(): array
-    {
-        return [
-            [ZipFlag::ZIP, 2],
-            [ZipFlag::FILE, 1],
-            [ZipFlag::DEFAULT, 0],
-        ];
-    }
-
-    /**
-     * @dataProvider dataProviderSetGetZipFlagValid
-     */
-    public function testSetGetZipFlagValid($set, $get)
-    {
-        $this->builder->setZipFlag($set);
-        $this->assertEquals($get, $this->builder->getZipFlag());
-    }
-
-    public function testSetZipFlagInvalid()
-    {
-        $this->expectException(NotValidParameterException::class);
-        $this->builder->setZipFlag(999);
-    }
-
-    public static function dataProviderSetGetDelimiter(): array
-    {
-        return [
-            [';', ';'],
-            [',', ','],
-            [':', ':'],
-            ['/', '/'],
-        ];
-    }
-
-    /**
-     * @dataProvider dataProviderSetGetDelimiter
-     */
-    public function testSetGetDelimiter($set, $get)
-    {
-        $this->builder->setDelimiter($set);
-        $this->assertEquals($get, $this->builder->getDelimiter());
-    }
-
-    /**
-     * @dataProvider dataProviderOpenDelimiter
-     */
-    public function testSetGetOpenDelimiter($set, $get)
-    {
-        $this->builder->setOpenDelimiter($set);
-        $this->assertEquals($get, $this->builder->getOpenDelimiter());
-    }
-
-    /**
-     * @dataProvider dataProviderCloseDelimiter
-     */
-    public function testSetGetCloseDelimiter($set, $get)
-    {
-        $this->builder->setCloseDelimiter($set);
-        $this->assertEquals($get, $this->builder->getCloseDelimiter());
-    }
-
-    /**
-     * @dataProvider dataProviderRowDelimiter
-     */
-    public function testSetGetRowDelimiter($set, $get)
-    {
-        $this->builder->setRowDelimiter($set);
-        $this->assertEquals($get, $this->builder->getRowDelimiter());
-    }
-
-    public static function dataProviderOpenDelimiter(): array
-    {
-        return [['[', '['], ['{', '{'], ['(', '(']];
-    }
-
-    public static function dataProviderCloseDelimiter(): array
-    {
-        return [[']', ']'], ['}', '}'], [')', ')']];
-    }
-
-    public static function dataProviderRowDelimiter(): array
-    {
-        return [['13', '13'], ['10', '10'], ['13,10', '13,10'], ['10,13', '10,13']];
-    }
-
     public function testSetFields()
     {
         $fields = [SFields::STATUS, SFields::ORDER_NUMBER];
@@ -243,7 +155,7 @@ class ResultsBuilderTest extends TestCase
     public function testProcessSuccess()
     {
         $decoded = new \Tmconsulting\Uniteller\Request\DecodedResponse(
-            ['orders' => ['order' => ['ordernumber' => '123']]],
+            [['OrderNumber' => '123']],
             new \GuzzleHttp\Psr7\Request('POST', $this->builder->getEndpoint()),
             new \GuzzleHttp\Psr7\Response(200)
         );
@@ -253,20 +165,6 @@ class ResultsBuilderTest extends TestCase
         $result = $this->builder->process();
         $this->assertInstanceOf(\Tmconsulting\Uniteller\Order\Order::class, $result[0]);
         $this->assertSame('123', $result[0]->getOrderNumber());
-    }
-
-    /**
-     * Явные настройки заголовков CSV должны попадать в запрос.
-     */
-    public function testSerializesExplicitHeader1ForCsv()
-    {
-        $this->builder->setFormat(Format::CSV);
-        $this->builder->setHeader1(0);
-
-        $this->builder->setShopId('shop')->setLogin('login')->setPassword('password');
-        $this->assertSame(0, $this->builder->toArray()['Header1']);
-        $this->builder->setHeader1(1);
-        $this->assertSame(1, $this->builder->toArray()['Header1']);
     }
 
     public function testGetStartNotSet()
@@ -409,34 +307,6 @@ class ResultsBuilderTest extends TestCase
     }
 
     /**
-     * @throws \Tmconsulting\Uniteller\Exception\Parameter\NotValidParameterException
-     */
-    public function testGetHeader()
-    {
-        $this->assertNull($this->builder->getHeader());
-        $this->builder->setHeader(1);
-        $this->assertEquals(1, $this->builder->getHeader());
-        $this->builder->setHeader(0);
-        $this->assertEquals(0, $this->builder->getHeader());
-        $this->expectException(NotValidParameterException::class);
-        $this->builder->setHeader(3);
-    }
-
-    /**
-     * @throws \Tmconsulting\Uniteller\Exception\Parameter\NotValidParameterException
-     */
-    public function testGetHeaderOne()
-    {
-        $this->assertNull($this->builder->getHeader1());
-        $this->builder->setHeader1(1);
-        $this->assertEquals(1, $this->builder->getHeader1());
-        $this->builder->setHeader1(0);
-        $this->assertEquals(0, $this->builder->getHeader1());
-        $this->expectException(NotValidParameterException::class);
-        $this->builder->setHeader1(3);
-    }
-
-    /**
      * @covers \Tmconsulting\Uniteller\Results\ResultsBuilder::toArray
      *
      * @throws \Tmconsulting\Uniteller\Exception\Parameter\NotValidParameterException
@@ -447,8 +317,7 @@ class ResultsBuilderTest extends TestCase
         $this->builder
             ->setShopId('009999')
             ->setLogin('Roquie')
-            ->setPassword('password')
-            ->setFormat(Format::XML);
+            ->setPassword('password');
         $arr = $this->builder->toArray();
         $this->assertArrayHasKey(UnitellerParameterName::SHOP_ID, $arr);
         $this->assertArrayHasKey(UnitellerParameterName::LOGIN, $arr);
@@ -556,33 +425,9 @@ class ResultsBuilderTest extends TestCase
         $this->builder->setShowPartlyCanceled(1);
         $this->assertArrayHasKey(UnitellerParameterName::SHOW_PARTLY_CANCELED, $this->builder->toArray());
 
-        $this->assertArrayNotHasKey(UnitellerParameterName::ZIP_FLAG, $this->builder->toArray());
-        $this->builder->setZipFlag(ZipFlag::ZIP);
-        $this->assertArrayHasKey(UnitellerParameterName::ZIP_FLAG, $this->builder->toArray());
-
-        $this->assertArrayNotHasKey(UnitellerParameterName::HEADER, $this->builder->toArray());
-        $this->builder->setHeader(1);
-        $this->assertArrayHasKey(UnitellerParameterName::HEADER, $this->builder->toArray());
-
-        $this->assertArrayNotHasKey(UnitellerParameterName::HEADER1, $this->builder->toArray());
-        $this->builder->setHeader1(1);
-        $this->assertArrayHasKey(UnitellerParameterName::HEADER1, $this->builder->toArray());
-
-        $this->assertArrayNotHasKey(UnitellerParameterName::DELIMITER, $this->builder->toArray());
-        $this->builder->setDelimiter(';');
-        $this->assertArrayHasKey(UnitellerParameterName::DELIMITER, $this->builder->toArray());
-
-        $this->assertArrayNotHasKey(UnitellerParameterName::OPEN_DELIMITER, $this->builder->toArray());
-        $this->builder->setOpenDelimiter('(');
-        $this->assertArrayHasKey(UnitellerParameterName::OPEN_DELIMITER, $this->builder->toArray());
-
-        $this->assertArrayNotHasKey(UnitellerParameterName::CLOSE_DELIMITER, $this->builder->toArray());
-        $this->builder->setCloseDelimiter(')');
-        $this->assertArrayHasKey(UnitellerParameterName::CLOSE_DELIMITER, $this->builder->toArray());
-
-        $this->assertArrayNotHasKey(UnitellerParameterName::ROW_DELIMITER, $this->builder->toArray());
-        $this->builder->setRowDelimiter('13,10');
-        $this->assertArrayHasKey(UnitellerParameterName::ROW_DELIMITER, $this->builder->toArray());
+        $this->assertSame(1, $arr[UnitellerParameterName::FORMAT]);
+        $this->assertSame(1, $arr[UnitellerParameterName::HEADER1]);
+        $this->assertSame(';', $arr[UnitellerParameterName::DELIMITER]);
 
         $this->assertArrayNotHasKey(UnitellerParameterName::S_FIELDS, $this->builder->toArray());
         $this->builder->setSFields([SFields::CARD_IDP, SFields::CURRENCY]);

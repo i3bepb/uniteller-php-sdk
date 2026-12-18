@@ -1,7 +1,6 @@
 <?php
 
 use Tmconsulting\Uniteller\Parameter\Enum\SFields;
-use Tmconsulting\Uniteller\Request\Format;
 use Tmconsulting\Uniteller\Uniteller;
 
 require __DIR__ . '/credentials.php';
@@ -23,7 +22,6 @@ $builder
     ->setShopId($shopId)
     ->setLogin($login)
     ->setPassword($password)
-    ->setFormat(Format::CSV)
     ->setSFields([
         SFields::ORDER_NUMBER,
         SFields::BILL_NUMBER,

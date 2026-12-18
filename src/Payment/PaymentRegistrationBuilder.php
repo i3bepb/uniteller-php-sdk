@@ -13,7 +13,6 @@ use Tmconsulting\Uniteller\Exception\Parameter\RequiredParameterException;
 use Tmconsulting\Uniteller\Parameter\AmountParameter;
 use Tmconsulting\Uniteller\Parameter\BooleanParameter;
 use Tmconsulting\Uniteller\Parameter\CallbackFieldsParameter;
-use Tmconsulting\Uniteller\Parameter\Enum\CallbackFormat;
 use Tmconsulting\Uniteller\Parameter\Enum\CanonicalParameterName;
 use Tmconsulting\Uniteller\Parameter\Enum\Currency;
 use Tmconsulting\Uniteller\Parameter\Enum\PaymentType;
@@ -107,10 +106,6 @@ use Tmconsulting\Uniteller\Request\RequestManager;
  * @method string|null getCallbackFields() Список полей через пробел.
  * @method bool hasCallbackFields()
  *
- * @method $this setCallbackFormat(string|null $callbackFormat) Формат уведомления из CallbackFormat.
- * @method string|null getCallbackFormat()
- * @method bool hasCallbackFormat()
- *
  * @method $this setMerchantOrderId(string|int|null $merchantOrderId) Внешний номер заказа, до 256 символов.
  * @method string|int|null getMerchantOrderId()
  * @method bool hasMerchantOrderId()
@@ -195,13 +190,6 @@ class PaymentRegistrationBuilder extends BaseBuilder implements BuilderInterface
             new CallbackFieldsParameter(
                 CanonicalParameterName::CALLBACK_FIELDS,
                 UnitellerParameterName::CALLBACK_FIELDS
-            )
-        );
-        $this->parameters->add(
-            new EnumParameter(
-                CanonicalParameterName::CALLBACK_FORMAT,
-                UnitellerParameterName::CALLBACK_FORMAT,
-                CallbackFormat::toArray()
             )
         );
         $this->parameters->add(

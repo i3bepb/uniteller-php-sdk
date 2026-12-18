@@ -164,7 +164,6 @@ class ConfirmBuilderTest extends TestCase
             ->setSubtotal($subtotalP)
             ->setCurrency($currency)
             ->setLanguage($language)
-            ->setFormat('csv')
             ->setSFields($fields);
 
         $expectedArray = [
@@ -175,7 +174,6 @@ class ConfirmBuilderTest extends TestCase
             UnitellerParameterName::SUBTOTAL_P => $subtotalP,
             UnitellerParameterName::CURRENCY   => $currency,
             UnitellerParameterName::LANGUAGE   => $language,
-            UnitellerParameterName::FORMAT     => 1,
             UnitellerParameterName::S_FIELDS   => implode(';', $fields),
         ];
 

@@ -36,12 +36,9 @@ class CancelBuilderTest extends ResponseTestCase
         ], $builder->toArray());
     }
 
-    public function testPartialCancellationByOrderIdSendsSignedXmlRequest(): void
+    public function testPartialCancellationByOrderIdSendsSignedRequestAndParsesCsv(): void
     {
-        $body = '<unitellerresult firstcode="" secondcode="" count="1">'
-            . '<orders><order><ordernumber>order9</ordernumber><billnumber>000123456789</billnumber>'
-            . '<status>partly canceled</status></order></orders>'
-            . '</unitellerresult>';
+        $body = "OrderNumber;BillNumber;Status\norder9;000123456789;partly canceled";
         $client = $this->createMock(ClientInterface::class);
         $client->expects($this->once())->method('sendRequest')->willReturnCallback(function ($request) use ($body) {
             $this->assertSame('POST', $request->getMethod());
@@ -52,13 +49,12 @@ class CancelBuilderTest extends ResponseTestCase
                 'OrderID' => 'order9',
                 'Shop_ID' => '2134423',
                 'Subtotal_P' => '20.05',
-                'Format' => '3',
                 'Currency' => 'RUB',
                 'RVRReason' => '2',
                 'Language' => 'en',
                 'S_FIELDS' => 'BillNumber;OrderNumber;Status',
                 'Signature' => $this->signature([
-                    'order9', '2134423', '20.05', '3', 'RUB', '2', 'en', 'BillNumber;OrderNumber;Status', 'password',
+                    'order9', '2134423', '20.05', 'RUB', '2', 'en', 'BillNumber;OrderNumber;Status', 'password',
                 ]),
             ], $parameters);
 
@@ -67,7 +63,7 @@ class CancelBuilderTest extends ResponseTestCase
         $httpFactory = new HttpFactory();
         $builder = (new Uniteller())->withHttpTransport($client, $httpFactory, $httpFactory)->cancel()
             ->setOrderId('order9')->setShopId('2134423')->setPassword('password')->setSubtotal('20.05')
-            ->setFormat(Format::XML)->setCurrency(Currency::RUB)->setRVRReason(RVRReason::CARDHOLDER)
+            ->setCurrency(Currency::RUB)->setRVRReason(RVRReason::CARDHOLDER)
             ->setLanguage(Language::EN)->setSFields([SFields::STATUS, SFields::BILL_NUMBER, SFields::ORDER_NUMBER]);
 
         $orders = $builder->process();
@@ -103,11 +99,11 @@ class CancelBuilderTest extends ResponseTestCase
     }
 
     /** @dataProvider errorResponses */
-    public function testProviderErrorsAreRaisedWithHttpContext(string $format, string $body): void
+    public function testProviderErrorsAreRaisedWithHttpContext(string $body): void
     {
         $response = new Response(200, [], $body);
         $builder = $this->responseContainer([$response])->get(CancelBuilder::class)
-            ->setOrderId('order9')->setShopId('2134423')->setPassword('password')->setFormat($format);
+            ->setOrderId('order9')->setShopId('2134423')->setPassword('password');
 
         try {
             $builder->process();
@@ -122,8 +118,7 @@ class CancelBuilderTest extends ResponseTestCase
     public function errorResponses(): array
     {
         return [
-            [Format::CSV, "ErrorCode;ErrorMessage\n1;Authentication error"],
-            [Format::XML, '<unitellerresult firstcode="1" secondcode="Authentication error" count="0"/>'],
+            ["ErrorCode;ErrorMessage\n1;Authentication error"],
         ];
     }
 

@@ -13,7 +13,6 @@ use Tmconsulting\Uniteller\Parameter\Enum\Currency;
 use Tmconsulting\Uniteller\Parameter\Enum\Language;
 use Tmconsulting\Uniteller\Parameter\Enum\UnitellerParameterName;
 use Tmconsulting\Uniteller\Parameter\EnumParameter;
-use Tmconsulting\Uniteller\Parameter\FormatParameter;
 use Tmconsulting\Uniteller\Parameter\ScalarParameter;
 use Tmconsulting\Uniteller\Parameter\SFieldsParameter;
 use Tmconsulting\Uniteller\Parameter\StringParameter;
@@ -34,10 +33,6 @@ use Tmconsulting\Uniteller\Support\ExceptionContext;
  * @method $this setPassword(string|int $password) Пароль. Доступен Merchant-у в Личном кабинете.
  * @method string|null getPassword()
  * @method bool hasPassword()
- *
- * @method $this setFormat(string $format) Формат ответа.
- * @method string|null getFormat()
- * @method bool hasFormat()
  *
  * @method $this setBillNumber(string|int $billNumber) Номер платежа в системе Uniteller (RRN). 12 цифр.
  * @method string|null getBillNumber()
@@ -79,15 +74,6 @@ class ConfirmBuilder extends BaseBuilder implements BuilderInterface, ContainerA
         // Пароль. Доступен Merchant-у в Личном кабинете, пункт меню «Параметры Авторизации».
         $this->parameters->add(
             new StringParameter(CanonicalParameterName::PASSWORD, UnitellerParameterName::PASSWORD)
-        );
-        // Формат ответа.
-        $this->parameters->add(
-            new FormatParameter(
-                CanonicalParameterName::FORMAT,
-                UnitellerParameterName::FORMAT,
-                array_keys(Format::getSupportedForEndpoint($this->getEndpoint())),
-                $this->getEndpoint()
-            )
         );
         // Номер платежа в системе Uniteller (RRN). 12 цифр.
         $this->parameters->add(
@@ -167,15 +153,11 @@ class ConfirmBuilder extends BaseBuilder implements BuilderInterface, ContainerA
      */
     public function getResponseFormat(): string
     {
-        if ($this->hasFormat()) {
-            $arr = array_flip(Format::getSupportedForEndpoint($this->getEndpoint()));
-            return $arr[$this->getFormat()];
-        }
         return Format::CSV;
     }
 
     /**
-     * Отправляет подтверждение и разбирает заказы и ошибки в выбранном формате CSV или XML.
+     * Отправляет подтверждение и разбирает заказы и ошибки в формате CSV.
      *
      * @return \Tmconsulting\Uniteller\Order\Order[] Заказы из ответа Uniteller.
      *

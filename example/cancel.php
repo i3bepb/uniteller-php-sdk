@@ -17,7 +17,6 @@ $builder = $uniteller->cancel();
 
 $builder->setShopId($shopId)
     ->setPassword($password)
-    ->setFormat(\Tmconsulting\Uniteller\Request\Format::XML)
     ->setSubtotal('29.00') // Для частичного возврата укажите сумму.
     ->setOrderId('simple_order_34');
 

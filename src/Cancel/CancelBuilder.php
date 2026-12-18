@@ -15,7 +15,6 @@ use Tmconsulting\Uniteller\Parameter\Enum\Language;
 use Tmconsulting\Uniteller\Parameter\Enum\RVRReason;
 use Tmconsulting\Uniteller\Parameter\Enum\UnitellerParameterName;
 use Tmconsulting\Uniteller\Parameter\EnumParameter;
-use Tmconsulting\Uniteller\Parameter\FormatParameter;
 use Tmconsulting\Uniteller\Parameter\ScalarParameter;
 use Tmconsulting\Uniteller\Parameter\SFieldsParameter;
 use Tmconsulting\Uniteller\Parameter\StringParameter;
@@ -53,10 +52,6 @@ use Tmconsulting\Uniteller\Support\ExceptionContext;
  * @method string|int|null getSubtotal()
  * @method bool hasSubtotal()
  *
- * @method $this setFormat(string $format) Имя формата ответа, по умолчанию CSV.
- * @method int|null getFormat()
- * @method bool hasFormat()
- *
  * @method $this setCurrency(string $currency) Код валюты исходного платежа.
  * @method string|null getCurrency()
  * @method bool hasCurrency()
@@ -92,14 +87,6 @@ class CancelBuilder extends BaseBuilder implements BuilderInterface, ContainerAw
         );
         $this->parameters->add(
             new AmountParameter(CanonicalParameterName::SUBTOTAL, UnitellerParameterName::SUBTOTAL_P)
-        );
-        $this->parameters->add(
-            new FormatParameter(
-                CanonicalParameterName::FORMAT,
-                UnitellerParameterName::FORMAT,
-                array_keys(Format::getSupportedForEndpoint(ApiEndpoints::CANCEL)),
-                ApiEndpoints::CANCEL
-            )
         );
         $this->parameters->add(
             new EnumParameter(CanonicalParameterName::CURRENCY, UnitellerParameterName::CURRENCY, Currency::toArray())
@@ -212,12 +199,6 @@ class CancelBuilder extends BaseBuilder implements BuilderInterface, ContainerAw
      */
     public function getResponseFormat(): string
     {
-        if ($this->hasFormat()) {
-            $formats = array_flip(Format::getSupportedForEndpoint($this->getEndpoint()));
-
-            return $formats[$this->getFormat()];
-        }
-
         return Format::CSV;
     }
 

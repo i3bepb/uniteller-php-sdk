@@ -12,7 +12,6 @@ use Tmconsulting\Uniteller\Receipt\Item;
 use Tmconsulting\Uniteller\Receipt\Item\Agent;
 use Tmconsulting\Uniteller\Receipt\PaymentInfo;
 use Tmconsulting\Uniteller\Receipt\Receipt;
-use Tmconsulting\Uniteller\Request\Format;
 use Tmconsulting\Uniteller\Uniteller;
 
 require __DIR__ . '/credentials.php';
@@ -58,7 +57,6 @@ $receipt = new Receipt(
 $builder->setShopId($shopId)
     ->setPassword($password)
     ->setOrderId('fiscal_preauth_order_without_receipt_9')
-    ->setFormat(Format::CSV)
     ->setSubtotal($sum)
     ->setReceipt($receipt);
 

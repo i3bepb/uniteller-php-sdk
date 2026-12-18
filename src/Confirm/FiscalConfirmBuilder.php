@@ -11,7 +11,6 @@ use Tmconsulting\Uniteller\Exception\Parameter\RequiredParameterException;
 use Tmconsulting\Uniteller\Parameter\AmountParameter;
 use Tmconsulting\Uniteller\Parameter\Enum\CanonicalParameterName;
 use Tmconsulting\Uniteller\Parameter\Enum\UnitellerParameterName;
-use Tmconsulting\Uniteller\Parameter\FormatParameter;
 use Tmconsulting\Uniteller\Parameter\IntParameter;
 use Tmconsulting\Uniteller\Parameter\ReceiptParameter;
 use Tmconsulting\Uniteller\Parameter\ScalarParameter;

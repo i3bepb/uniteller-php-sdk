@@ -2,71 +2,69 @@
 
 namespace Tmconsulting\Uniteller\Tests\Response;
 
+use GuzzleHttp\Psr7\HttpFactory;
 use GuzzleHttp\Psr7\Response;
-use Tmconsulting\Uniteller\Confirm\ConfirmBuilder;
-use Tmconsulting\Uniteller\Exception\Parameter\NotValidParameterException;
+use Psr\Http\Client\ClientInterface;
+use Tmconsulting\Uniteller\Exception\Parameter\ParameterNotRegisteredException;
 use Tmconsulting\Uniteller\Order\Order;
-use Tmconsulting\Uniteller\Request\Format;
-use Tmconsulting\Uniteller\Results\FiscalResultsBuilder;
-use Tmconsulting\Uniteller\Results\ResultsBuilder;
-use Tmconsulting\Uniteller\Tests\ResponseTestCase;
+use Tmconsulting\Uniteller\Tests\TestCase;
+use Tmconsulting\Uniteller\Uniteller;
 
-class BuilderFormatsTest extends ResponseTestCase
+class BuilderFormatsTest extends TestCase
 {
-    /** @dataProvider supportedFormats */
-    public function testSerializesCodeAndUsesSelectedResponseFormat(string $class, string $format, int $code)
+    /** @dataProvider resultsOperations */
+    public function testResultsRequestAndParseCsvWithoutConsumerFormat(string $operation): void
     {
-        $body = $format === Format::CSV
-            ? "OrderNumber;Status\norder123;authorized"
-            : '<unitellerresult><orders><order><ordernumber>order123</ordernumber></order></orders></unitellerresult>';
-        $container = $this->responseContainer([new Response(200, [], $body)], function ($request) use ($code) {
+        $client = $this->createMock(ClientInterface::class);
+        $client->expects($this->once())->method('sendRequest')->willReturnCallback(function ($request) {
             parse_str((string)$request->getBody(), $parameters);
-            $this->assertSame((string)$code, $parameters['Format']);
-            $this->assertFalse($request->hasHeader('Accept'));
-        });
-        $builder = $container->get($class)->setShopId('shop')->setLogin('login')->setPassword('password');
-        if ($builder instanceof ConfirmBuilder) {
-            $builder->setBillNumber('123456789012');
-        }
+            $this->assertSame('1', $parameters['Format']);
+            $this->assertSame('1', $parameters['Header1']);
+            $this->assertSame(';', $parameters['Delimiter']);
+            $this->assertArrayNotHasKey('ZipFlag', $parameters);
+            $this->assertArrayNotHasKey('Header', $parameters);
 
-        $this->assertSame($builder, $builder->setFormat($format));
-        $this->assertSame($format, $builder->getResponseFormat());
-        $this->assertSame($code, $builder->toArray()['Format']);
-        $orders = $builder->process();
+            return new Response(200, [], "OrderNumber;Status\r\norder123;authorized");
+        });
+        $factory = new HttpFactory();
+        $sdk = (new Uniteller())->withHttpTransport($client, $factory, $factory);
+
+        $orders = $sdk->$operation()->setShopId('shop')->setLogin('login')->setPassword('test-password')->process();
+
+        $this->assertCount(1, $orders);
         $this->assertInstanceOf(Order::class, $orders[0]);
         $this->assertSame('order123', $orders[0]->getOrderNumber());
     }
 
-    public function supportedFormats(): array
+    public function resultsOperations(): array
     {
-        return [
-            [ConfirmBuilder::class, Format::CSV, 1],
-            [ConfirmBuilder::class, Format::XML, 3],
-            [ResultsBuilder::class, Format::CSV, 1],
-            [ResultsBuilder::class, Format::XML, 4],
-            [FiscalResultsBuilder::class, Format::CSV, 1],
-            [FiscalResultsBuilder::class, Format::XML, 4],
-        ];
+        return [['results'], ['fiscalResults']];
     }
 
-    /** @dataProvider unsupportedFormats */
-    public function testRejectsUnsupportedFormatBeforeSendingRequest(string $class, string $format)
+    /** @dataProvider removedFormatOptions */
+    public function testExchangeOptionsAreNotConfigurable(string $operation, string $setter, $value): void
     {
-        $container = $this->responseContainer([]);
-        $builder = $container->get($class);
-
-        $this->expectException(NotValidParameterException::class);
-        $builder->setFormat($format);
+        $this->expectException(ParameterNotRegisteredException::class);
+        (new Uniteller())->$operation()->$setter($value);
     }
 
-    public function unsupportedFormats(): array
+    public function removedFormatOptions(): array
     {
         return [
-            [ConfirmBuilder::class, Format::SOAP],
-            [ConfirmBuilder::class, Format::BRACKETS],
-            [ConfirmBuilder::class, Format::JSON],
-            [ResultsBuilder::class, Format::JSON],
-            [FiscalResultsBuilder::class, Format::JSON],
+            ['results', 'setFormat', 'xml'],
+            ['fiscalResults', 'setFormat', 'soap'],
+            ['confirm', 'setFormat', 'csv'],
+            ['cancel', 'setFormat', 'xml'],
+            ['payment', 'setCallbackFormat', 'json'],
+            ['paymentRegistration', 'setCallbackFormat', 'json'],
+            ['recurrentContinuePayment', 'setCallbackFormat', 'json'],
+            ['results', 'setZipFlag', 2],
+            ['results', 'setHeader', 1],
+            ['results', 'setHeader1', 0],
+            ['results', 'setDelimiter', ','],
+            ['results', 'setOpenDelimiter', '['],
+            ['results', 'setCloseDelimiter', ']'],
+            ['results', 'setRowDelimiter', '10'],
         ];
     }
 }

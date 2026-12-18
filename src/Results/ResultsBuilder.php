@@ -13,9 +13,7 @@ use Tmconsulting\Uniteller\Parameter\Enum\MeanType;
 use Tmconsulting\Uniteller\Parameter\Enum\PaymentsResults;
 use Tmconsulting\Uniteller\Parameter\Enum\Success;
 use Tmconsulting\Uniteller\Parameter\Enum\UnitellerParameterName;
-use Tmconsulting\Uniteller\Parameter\Enum\ZipFlag;
 use Tmconsulting\Uniteller\Parameter\EnumParameter;
-use Tmconsulting\Uniteller\Parameter\FormatParameter;
 use Tmconsulting\Uniteller\Parameter\IntParameter;
 use Tmconsulting\Uniteller\Parameter\ScalarParameter;
 use Tmconsulting\Uniteller\Parameter\SFieldsParameter;
@@ -37,10 +35,6 @@ use Tmconsulting\Uniteller\Support\ExceptionContext;
  * @method $this setPassword(string|int $password) Пароль. Доступен Merchant-у в Личном кабинете.
  * @method string|null getPassword()
  * @method bool hasPassword()
- *
- * @method $this setFormat(string $format) Формат ответа.
- * @method string|null getFormat()
- * @method bool hasFormat()
  *
  * @method $this setOrderId(string|int $orderId) Идентификатор заказа в системе Merchant.
  * @method string|null getOrderId()
@@ -146,30 +140,6 @@ use Tmconsulting\Uniteller\Support\ExceptionContext;
  * @method string|null getPaymentsResults()
  * @method bool hasPaymentsResults()
  *
- * @method $this setZipFlag(int $zipFlag) Режим выдачи результата.
- * @method string|null getZipFlag()
- * @method bool hasZipFlag()
- *
- * @method $this setHeader(int $header) Режим выдачи результата.
- * @method string|null getHeader()
- * @method bool hasHeader()
- *
- * @method $this setHeader1(int $header1) Режим выдачи результата.
- * @method string|null getHeader1()
- * @method bool hasHeader1()
- *
- * @method $this setDelimiter(int $delimiter) Разделитель полей в CVS-формате. Возможные варианты «;», «,», «:», «/».
- * @method string|null getDelimiter()
- * @method bool hasDelimiter()
- *
- * @method $this setOpenDelimiter(int $openDelimiter) Открывающий разделитель полей в формате «в скобках».
- * @method string|null getOpenDelimiter()
- * @method bool hasOpenDelimiter()
- *
- * @method $this setRowDelimiter(int $openDelimiter) Открывающий разделитель полей в формате «в скобках».
- * @method string|null getRowDelimiter()
- * @method bool hasRowDelimiter()
- *
  * @method $this setSFields(array $fields)
  * @method string|null getSFields()
  * @method bool hasSFields()
@@ -194,15 +164,6 @@ class ResultsBuilder extends BaseBuilder implements BuilderInterface, ContainerA
         // Идентификатор точки продажи в системе Uniteller.
         $this->parameters->add(
             new ScalarParameter(CanonicalParameterName::SHOP_ID, UnitellerParameterName::SHOP_ID)
-        );
-        // Формат ответа.
-        $this->parameters->add(
-            new FormatParameter(
-                CanonicalParameterName::FORMAT,
-                UnitellerParameterName::FORMAT,
-                array_keys(Format::getSupportedForEndpoint($this->getEndpoint())),
-                $this->getEndpoint()
-            )
         );
         // Идентификатор заказа в системе Merchant.
         $this->parameters->add(
@@ -364,65 +325,6 @@ class ResultsBuilder extends BaseBuilder implements BuilderInterface, ContainerA
             )
         );
         /**
-         * Режим выдачи результата.
-         * 0 — браузер, 1 — файл, 2 — архивированный файл. По умолчанию 0.
-         *
-         * @see \Tmconsulting\Uniteller\Parameter\Enum\ZipFlag
-         */
-        $this->parameters->add(
-            new EnumParameter(CanonicalParameterName::ZIP_FLAG, UnitellerParameterName::ZIP_FLAG, ZipFlag::toArray())
-        );
-        /**
-         * Будут ли возвращаться в ответе параметры запроса.
-         * 0 — нет,
-         * 1 — да
-         * По умолчанию 0.
-         */
-        $this->parameters->add(
-            new IntParameter(CanonicalParameterName::HEADER, UnitellerParameterName::HEADER, 0, 1)
-        );
-        /**
-         * Будут ли возвращаться в ответе заголовки полей.
-         * 0 — нет,
-         * 1 — да
-         * По умолчанию 0.
-         */
-        $this->parameters->add(
-            new IntParameter(CanonicalParameterName::HEADER1, UnitellerParameterName::HEADER1, 0, 1)
-        );
-        // Разделитель полей в CVS-формате. Возможные варианты «;», «,», «:», «/».
-        $this->parameters->add(
-            new EnumParameter(
-                CanonicalParameterName::DELIMITER,
-                UnitellerParameterName::DELIMITER,
-                [';', ',', ':', '/']
-            )
-        );
-        // Открывающий разделитель полей в формате «в скобках». Возможные варианты «[», «{», «(».
-        $this->parameters->add(
-            new EnumParameter(
-                CanonicalParameterName::OPEN_DELIMITER,
-                UnitellerParameterName::OPEN_DELIMITER,
-                ['[', '{', '(']
-            )
-        );
-        // Закрывающий разделитель полей в формате «в скобках». Возможные варианты «]», «}», «)».
-        $this->parameters->add(
-            new EnumParameter(
-                CanonicalParameterName::CLOSE_DELIMITER,
-                UnitellerParameterName::CLOSE_DELIMITER,
-                [']', '}', ')']
-            )
-        );
-        // Разделитель строк. Возможные варианты «13», «10», «13,10», «10,13». По умолчанию «13,10».
-        $this->parameters->add(
-            new EnumParameter(
-                CanonicalParameterName::ROW_DELIMITER,
-                UnitellerParameterName::ROW_DELIMITER,
-                ['13', '10', '13,10', '10,13']
-            )
-        );
-        /**
          * Набор информационных полей, возвращаемых в ответе на запрос.
          * Если параметр не передаётся или передаётся пустое значение, то будет возвращён полный список полей.
          *
@@ -524,9 +426,6 @@ class ResultsBuilder extends BaseBuilder implements BuilderInterface, ContainerA
         if (!$this->hasPassword()) {
             throw new RequiredParameterException(UnitellerParameterName::PASSWORD);
         }
-        if (!$this->hasFormat()) {
-            throw new RequiredParameterException(UnitellerParameterName::FORMAT);
-        }
         if (!$this->hasShopId()) {
             throw new RequiredParameterException(UnitellerParameterName::SHOP_ID);
         }
@@ -547,15 +446,22 @@ class ResultsBuilder extends BaseBuilder implements BuilderInterface, ContainerA
      */
     public function getResponseFormat(): string
     {
-        if ($this->hasFormat()) {
-            $arr = array_flip(Format::getSupportedForEndpoint($this->getEndpoint()));
-            return $arr[$this->getFormat()];
-        }
         return Format::CSV;
     }
 
+    public function toArray(): array
+    {
+        $parameters = parent::toArray();
+        $parameters[UnitellerParameterName::FORMAT] = Format::resolve($this->getResponseFormat(), $this->getEndpoint());
+        // Парсер сопоставляет значения с названиями из первой строки CSV.
+        $parameters[UnitellerParameterName::HEADER1] = 1;
+        $parameters[UnitellerParameterName::DELIMITER] = ';';
+
+        return $parameters;
+    }
+
     /**
-     * Запрашивает результаты платежей и разбирает заказы и ошибки в выбранном формате CSV или XML.
+     * Запрашивает результаты платежей и разбирает заказы и ошибки в формате CSV.
      *
      * @return \Tmconsulting\Uniteller\Order\Order[] Заказы из ответа Uniteller.
      *

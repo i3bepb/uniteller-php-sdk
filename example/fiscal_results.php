@@ -1,7 +1,6 @@
 <?php
 
 use Tmconsulting\Uniteller\Parameter\Enum\SFields;
-use Tmconsulting\Uniteller\Request\Format;
 use Tmconsulting\Uniteller\Uniteller;
 
 require __DIR__ . '/credentials.php';
@@ -20,8 +19,6 @@ $builder = $uniteller->fiscalResults();
 $builder->setShopId($shopId)
     ->setLogin($login)
     ->setPassword($password)
-    ->setFormat(Format::CSV)
-    ->setHeader1(1)
     ->setOrderId('fiscal_preauth_order_with_receipt_3');
 //    ->setSFields([
 //        SFields::ORDER_NUMBER,

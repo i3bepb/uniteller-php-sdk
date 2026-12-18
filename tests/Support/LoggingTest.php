@@ -345,7 +345,7 @@ class LoggingTest extends TestCase
             $this->assertSame($sdk, $sdk->withLoggingPolicy($policy));
             $sdk->withLogger($logger)->withHttpTransport($client, new HttpFactory(), new HttpFactory());
             // Exercise the real container and manager while keeping business-response parsing out of this test.
-            $builder = $sdk->results()->setShopId('shop')->setLogin('login')->setPassword('secret-9D')->setFormat('csv');
+            $builder = $sdk->results()->setShopId('shop')->setLogin('login')->setPassword('secret-9D');
             $containerProperty = new \ReflectionProperty(Uniteller::class, 'container');
             $containerProperty->setAccessible(true);
             $container = $containerProperty->getValue($sdk);

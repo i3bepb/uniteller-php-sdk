@@ -115,13 +115,6 @@ class RecurrentBuilderTest extends TestCase
         $this->builder->setCustomerId(str_repeat('a', 65));
     }
 
-    public function testSetCallbackFormat()
-    {
-        $callbackFormat = 'json';
-        $this->builder->setCallbackFormat($callbackFormat);
-        $this->assertSame($callbackFormat, $this->builder->getCallbackFormat());
-    }
-
     public function testGetSignature()
     {
         $this->builder->setShopId('shop')
@@ -130,8 +123,7 @@ class RecurrentBuilderTest extends TestCase
             ->setSubtotal('100.50')
             ->setParentOrderId('parent123')
             ->setParentShopId('shop123')
-            ->setCustomerId('customer123')
-            ->setCallbackFormat('json');
+            ->setCustomerId('customer123');
 
         $expected = strtoupper(md5(implode('&', array_map('md5', [
             'shop', 'shop123', '12345', '100.50', 'parent123', 'secret',
@@ -147,8 +139,7 @@ class RecurrentBuilderTest extends TestCase
             ->setSubtotal('100.50')
             ->setParentOrderId('parent123')
             ->setParentShopId('shop123')
-            ->setCustomerId('customer123')
-            ->setCallbackFormat('json');
+            ->setCustomerId('customer123');
 
         $result = $this->builder->toArray();
 
@@ -157,6 +148,7 @@ class RecurrentBuilderTest extends TestCase
         $this->assertArrayHasKey('Subtotal_P', $result);
         $this->assertArrayHasKey('Parent_Order_IDP', $result);
         $this->assertArrayHasKey('Signature', $result);
+        $this->assertArrayNotHasKey('CallbackFormat', $result);
     }
 
     public function testProcess()
