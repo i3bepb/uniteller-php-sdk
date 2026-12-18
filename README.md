@@ -63,6 +63,19 @@ $uniteller->setPassword('you_password');
 $uniteller->setBaseUri('https://wpay.uniteller.ru');
 ```
 
+### Debugging signature calculation
+
+Debug mode is off by default. To troubleshoot signature calculation locally, configure a new SDK instance before creating any builders, and discard that instance when finished. Here `$logger` is a PSR-3 logger:
+
+```php
+$uniteller = (new \Tmconsulting\Uniteller\Uniteller())
+    ->withLogger($logger)
+    ->withDebug();
+```
+
+**Use only with test credentials and synthetic data. Never enable this in production.**
+The `uniteller.signature.calculated` event contains the original signature inputs (including the shop password and, when present, receipt and customer data), intermediate hashes, and the final signature. This event bypasses the SDK's masking policy, even when masking is enabled. Other events, including callback signature verification, continue to use their normal masking rules. Do not send raw debug logs to shared logging systems or attach them to support tickets.
+
 ### Redirect to page payment 
 
 So, for redirect to page your enough to run `payment` method with parameters like as:

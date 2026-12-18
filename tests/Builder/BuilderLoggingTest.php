@@ -17,9 +17,9 @@ use Tmconsulting\Uniteller\Request\ParserReceiptFromBase64;
 use Tmconsulting\Uniteller\Request\RequestManager;
 use Tmconsulting\Uniteller\Results\FiscalResultsBuilder;
 use Tmconsulting\Uniteller\Results\ResultsBuilder;
-use Tmconsulting\Uniteller\Signature\Signature;
 use Tmconsulting\Uniteller\Support\LoggingPolicy;
 use Tmconsulting\Uniteller\Tests\ResponseTestCase;
+use Tmconsulting\Uniteller\Uniteller;
 
 class BuilderLoggingTest extends ResponseTestCase
 {
@@ -116,11 +116,15 @@ class BuilderLoggingTest extends ResponseTestCase
         }
     }
 
-    public function testPaymentSignatureLogsOriginalNamedParametersAndTheirHashes(): void
+    public function testPaymentSignatureLogsOriginalParametersWhenSdkDebugIsEnabled(): void
     {
         foreach ([true, false] as $mask) {
-            $container = $this->responseContainer([]);
-            $container->set(LoggingPolicy::class, new LoggingPolicy($mask));
+            $policy = new LoggingPolicy($mask);
+            $normalLogger = $this->createMock(LoggerInterface::class);
+            $normalLogger->expects($this->never())->method('debug');
+            $normalSdk = (new Uniteller())->withLogger($normalLogger)->withLoggingPolicy($policy);
+            $expectedSignature = $this->paymentForSignatureLogging($normalSdk)->getSignature();
+
             $context = null;
             $logger = $this->createMock(LoggerInterface::class);
             $logger->expects($this->once())->method('debug')->willReturnCallback(
@@ -130,12 +134,8 @@ class BuilderLoggingTest extends ResponseTestCase
                     $context = $entry['uniteller'];
                 }
             );
-            $container->set(LoggerInterface::class, $logger);
-            $builder = $container->get(PaymentBuilder::class)
-                ->setShopId('shop123')->setOrderId('order123')->setSubtotal('20.00')
-                ->setCustomerId('customer-123')->setPhoneVerified('+79991234567')->setPassword('named-secret');
-            $expectedSignature = $builder->getSignature();
-            $container->get(Signature::class)->setDebug(true);
+            $debugSdk = (new Uniteller())->withLogger($logger)->withLoggingPolicy($policy)->withDebug();
+            $builder = $this->paymentForSignatureLogging($debugSdk);
 
             $this->assertSame($expectedSignature, $builder->getSignature());
             $this->assertSame($expectedSignature, $context['signature']);
@@ -151,6 +151,13 @@ class BuilderLoggingTest extends ResponseTestCase
             $this->assertSame('named-secret', $builder->getPassword());
             $this->assertSame('+79991234567', $builder->getPhoneVerified());
         }
+    }
+
+    private function paymentForSignatureLogging(Uniteller $sdk): PaymentBuilder
+    {
+        return $sdk->payment()
+            ->setShopId('shop123')->setOrderId('order123')->setSubtotal('20.00')
+            ->setCustomerId('customer-123')->setPhoneVerified('+79991234567')->setPassword('named-secret');
     }
 
     /** @dataProvider failingBuilders */
